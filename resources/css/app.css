@@ -1,0 +1,418 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/* Font Barlow Condensed và Be Vietnam Pro được nạp qua bunny() trong vite.config.ts (@fonts trong app.blade.php). */
+@theme {
+  --color-lime: #97fb57;   /* màu nhấn: nền nút, khối nhấn, chữ trên nền đen */
+  --color-ink: #121212;    /* đen: thanh đầu trang, sidebar, chân trang */
+  --color-ash: #909090;    /* xám: CHỈ dùng trên nền đen */
+  --color-paper: #f6f2f2;  /* nền trang */
+  --color-muted: #525252;  /* chữ phụ trên nền sáng (ash không đủ tương phản trên nền sáng) */
+  --color-line: #d6d1d1;   /* đường kẻ, khung ảnh giữ chỗ */
+
+  --font-display: 'Barlow Condensed', sans-serif;
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+
+  /* Trang chủ kiểu cửa hàng tối: nền vault, thẻ panel, viền rim; nhấn bằng lime (chữ trên lime dùng ink). */
+  --color-vault: #0a0a0a;  /* nền trang chủ */
+  --color-panel: #151515;  /* thẻ, ô nhập trên nền tối */
+  --color-rim: #2a2a2a;    /* viền trên nền tối */
+
+  /* Bảng màu sáng cũ: chỉ còn các component CHƯA DÙNG (QuickBooking, FeaturedVenues, ShopGear) dùng. */
+  --color-primary: #22c55e;       /* CTA, nút chính */
+  --color-primary-hover: #16a34a; /* hover CTA */
+  --color-primary-dark: #15803d;  /* trạng thái active, nhấn mạnh trên nền sáng */
+  --color-dark: #111827;          /* header, footer, hero; cũng là màu chữ chính */
+  --color-canvas: #f8fafc;        /* nền trang */
+  --color-surface: #ffffff;       /* thẻ, modal */
+  --color-subtle: #475569;        /* chữ phụ */
+  --color-edge: #e2e8f0;          /* viền */
+  --color-accent: #ff6b35;        /* khuyến mãi, nhãn nổi bật */
+}
+
+/* Tiêu đề: chữ nén, nghiêng, in hoa. line-height 1.1 để dấu tiếng Việt không bị cắt. */
+@utility sport-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+/* Nút và khối cắt vát */
+@utility cut-r {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+@utility cut-both {
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+@utility cut-tab {
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+@utility cut-bottom {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), 0 100%);
+}
+@utility cut-bottom-lg {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 30px), 0 100%);
+}
+/* Khung nội dung cho trang rộng: căn giữa, tối đa 72rem, lề hai bên tăng theo màn hình. */
+@utility page-wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 72rem;
+  padding-inline: 1.25rem;
+
+  @media (width >= 48rem) {
+    padding-inline: 2rem;
+  }
+}
+
+/* =========================================================================
+   CHUYỂN ĐỘNG
+   Một bộ nhịp chung cho cả site: nhanh khi bấm, êm khi xuất hiện.
+   Tất cả tắt khi người dùng bật "giảm chuyển động" trong hệ điều hành.
+   ========================================================================= */
+
+@theme {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --shadow-brut: 6px 6px 0 0 var(--color-ink);
+  --shadow-brut-lime: 6px 6px 0 0 var(--color-lime);
+
+  --animate-fade-up: fade-up 0.6s var(--ease-out-expo) both;
+  --animate-pop: pop 0.35s var(--ease-out-back);
+  --animate-marquee: marquee 28s linear infinite;
+  --animate-draw: draw 1.8s var(--ease-out-expo) 0.2s both;
+  --animate-pulse-ring: pulse-ring 1.8s ease-out infinite;
+  --animate-grow-x: grow-x 0.7s var(--ease-out-expo) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  @keyframes pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.18);
+    }
+  }
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1600;
+      opacity: 0.2;
+    }
+  }
+  @keyframes pulse-ring {
+    0% {
+      box-shadow: 0 0 0 0 rgb(151 251 87 / 0.7);
+    }
+    100% {
+      box-shadow: 0 0 0 12px rgb(151 251 87 / 0);
+    }
+  }
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Mọi thay đổi màu/viền/bóng đều chuyển êm (chọn tab, chọn gói, hover...). */
+  a,
+  button,
+  input,
+  textarea,
+  label {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-out-expo);
+  }
+
+  /* Viền focus rõ ràng khi dùng bàn phím, không hiện khi bấm chuột. */
+  :focus-visible {
+    outline: 3px solid var(--color-lime);
+    outline-offset: 2px;
+  }
+
+  /* Ô nhập: viền đổi màu + bóng lệch kiểu thể thao khi focus. */
+  input:not([type='file']):focus,
+  textarea:focus {
+    outline: none;
+    box-shadow: 4px 4px 0 0 var(--color-lime);
+    transform: translate(-2px, -2px);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Hiệu ứng nhấn cho nút: co nhẹ khi bấm. */
+@utility press {
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+/* Thẻ nổi bóng lệch khi rê chuột (thẻ mẫu, thẻ môn). */
+@utility lift {
+  &:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: var(--shadow-brut);
+  }
+}
+
+/* Phần tử hiện dần lần lượt. Đặt style="--i: 2" để trễ theo thứ tự. */
+@utility stagger {
+  animation: fade-up 0.6s var(--ease-out-expo) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+/* Hiện dần khi cuộn tới (dùng với directive v-reveal).
+   Dùng animation với fill-mode backwards để sau khi hiện xong không còn giữ transform,
+   nhờ vậy hiệu ứng hover (lift) vẫn phản hồi ngay, không bị trễ. */
+[data-reveal]:not(.is-visible) {
+  opacity: 0;
+}
+[data-reveal].is-visible {
+  animation: fade-up 0.7s var(--ease-out-expo) backwards;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+/* Chuyển trang (View Transitions API, bật trong app.ts). */
+::view-transition-old(root) {
+  animation: 140ms cubic-bezier(0.4, 0, 1, 1) both vt-fade-out;
+}
+::view-transition-new(root) {
+  animation: 380ms var(--ease-out-expo) 60ms both vt-fade-in;
+}
+/* Thanh tiêu đề và thanh nút đáy đứng yên, chỉ nội dung chuyển. */
+::view-transition-group(page-header),
+::view-transition-group(sticky-bar) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-out-expo);
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Vue <TransitionGroup name="grid"> cho lưới mẫu khi lọc. */
+.grid-enter-active,
+.grid-leave-active {
+  transition:
+    opacity 0.35s var(--ease-out-expo),
+    transform 0.35s var(--ease-out-expo);
+}
+.grid-enter-from,
+.grid-leave-to {
+  opacity: 0;
+  transform: scale(0.94) translateY(10px);
+}
+.grid-leave-active {
+  position: absolute;
+}
+.grid-move {
+  transition: transform 0.45s var(--ease-out-expo);
+}
+
+/* Vue <Transition name="swap"> cho số/chữ đổi giá trị (số lượng, tổng tiền, "Đã sao chép"). */
+.swap-enter-active,
+.swap-leave-active {
+  transition:
+    opacity 0.2s var(--ease-out-expo),
+    transform 0.2s var(--ease-out-expo);
+}
+.swap-enter-from {
+  opacity: 0;
+  transform: translateY(40%);
+}
+.swap-leave-to {
+  opacity: 0;
+  transform: translateY(-40%);
+}
+
+/* Vue <Transition name="slide"> cho nội dung hero khi đổi slide. */
+.slide-enter-active,
+.slide-leave-active {
+  transition:
+    opacity 0.5s var(--ease-out-expo),
+    transform 0.5s var(--ease-out-expo);
+}
+.slide-enter-from {
+  opacity: 0;
+  transform: translateX(32px);
+}
+.slide-leave-to {
+  opacity: 0;
+  transform: translateX(-32px);
+}
+
+/* Vue <Transition name="drop"> cho menu mobile / dropdown. */
+.drop-enter-active,
+.drop-leave-active {
+  transition:
+    opacity 0.2s var(--ease-out-expo),
+    transform 0.2s var(--ease-out-expo);
+}
+.drop-enter-from,
+.drop-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+/* =========================================================================
+   Ô NHẬP VÀ POPUP (components/ui)
+   Dropdown, lịch, hộp thoại mở bằng phóng nhẹ + mờ dần từ phía nút bấm, đóng nhanh hơn mở.
+   Reka UI chờ animation đóng chạy xong mới gỡ phần tử, nên data-state=closed vẫn có hiệu ứng.
+   ========================================================================= */
+
+/* Rung nhẹ khi ô vừa có lỗi. */
+@utility animate-shake {
+  animation: field-shake 0.36s var(--ease-out-expo);
+}
+@keyframes field-shake {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+/* Dropdown của Select và lịch của DatePicker (Popover). */
+.ui-popper {
+  transform-origin: var(--reka-popper-transform-origin);
+}
+.ui-popper[data-state='open'] {
+  animation: popper-in 0.2s var(--ease-out-expo);
+}
+.ui-popper[data-state='closed'] {
+  animation: popper-out 0.12s ease-in forwards;
+}
+@keyframes popper-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+@keyframes popper-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.ui-popper[data-side='top'][data-state='open'] {
+  animation-name: popper-in-up;
+}
+@keyframes popper-in-up {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+}
+
+/* Hộp thoại (Modal, ConfirmDialog). Căn giữa bằng thuộc tính translate của Tailwind,
+   nên keyframes chỉ dùng transform để trượt/phóng thêm, không bị cộng dồn. */
+.ui-overlay[data-state='open'] {
+  animation: overlay-in 0.2s ease-out;
+}
+.ui-overlay[data-state='closed'] {
+  animation: overlay-out 0.15s ease-in forwards;
+}
+.ui-dialog[data-state='open'] {
+  animation: dialog-in 0.28s var(--ease-out-expo);
+}
+.ui-dialog[data-state='closed'] {
+  animation: dialog-out 0.15s ease-in forwards;
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* Dòng lỗi dưới ô: trượt xuống và hiện dần. */
+.field-msg-enter-active,
+.field-msg-leave-active {
+  transition:
+    opacity 0.2s var(--ease-out-expo),
+    transform 0.2s var(--ease-out-expo);
+}
+.field-msg-enter-from,
+.field-msg-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Ẩn thanh cuộn ngang cho dải thẻ trượt trên mobile. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  [data-reveal]:not(.is-visible) {
+    opacity: 1;
+  }
+}
