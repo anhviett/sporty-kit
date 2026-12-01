@@ -3,8 +3,9 @@ import { computed, ref } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import AppShell from '@/components/AppShell.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import Spinner from '@/components/Spinner.vue'
+import SiteHeader from '@/components/site/SiteHeader.vue'
 import StickyBar from '@/components/StickyBar.vue'
+import Button from '@/components/ui/Button.vue'
 import FormField from '@/components/ui/FormField.vue'
 import TextArea from '@/components/ui/TextArea.vue'
 import { Link } from '@inertiajs/vue3'
@@ -31,6 +32,11 @@ const copyFillLink = async () => {
 const sample = ['Minh - 10 - L', 'Hùng béo 7 XL', 'Tuấn 9 M', 'Nam 11', 'Long 3 xl', 'Phúc 10 L', 'Đạt gk 1 M', 'Kiên - 14 - S'].join('\n')
 
 const tab = ref('text') // 'text' | 'image' | 'sheet'
+const tabs = [
+  { key: 'text', label: 'Dán chữ' },
+  { key: 'image', label: 'Tải ảnh chụp' },
+  { key: 'sheet', label: 'File Excel' },
+]
 // raw: bản đã dán lần trước (khi quay lại từ bước soát lại).
 const form = useForm({ raw: props.raw ?? '', image: null, sheet: null })
 
@@ -57,31 +63,23 @@ const submit = () =>
 
 <template>
   <AppShell>
-    <PageHeader title="Danh sách đội" :back-href="orderCreate.url()" step="Bước 2/3" :progress="2" />
+    <SiteHeader />
+    <PageHeader bare title="Danh sách đội" :back-href="orderCreate.url()" step="Bước 2/3" :progress="2" />
 
     <form class="flex flex-1 flex-col" @submit.prevent="submit">
       <div class="mx-auto w-full max-w-5xl md:px-8 md:pt-6 lg:grid lg:grid-cols-[1fr_360px] lg:items-start lg:gap-8">
         <!-- Nhập danh sách -->
         <div>
           <div class="flex gap-2 px-5 pt-[18px] md:px-0 md:pt-0">
-            <button
-              type="button"
-              class="sport-title press min-h-[46px] flex-1 text-xl md:flex-none md:px-8"
-              :class="tab === 'text' ? 'cut-tab bg-lime text-ink' : 'border-2 border-ink bg-white hover:bg-paper'"
-              @click="tab = 'text'"
-            >Dán chữ</button>
-            <button
-              type="button"
-              class="sport-title press min-h-[46px] flex-1 text-xl md:flex-none md:px-8"
-              :class="tab === 'image' ? 'cut-tab bg-lime text-ink' : 'border-2 border-ink bg-white hover:bg-paper'"
-              @click="tab = 'image'"
-            >Tải ảnh chụp</button>
-            <button
-              type="button"
-              class="sport-title press min-h-[46px] flex-1 text-xl md:flex-none md:px-8"
-              :class="tab === 'sheet' ? 'cut-tab bg-lime text-ink' : 'border-2 border-ink bg-white hover:bg-paper'"
-              @click="tab = 'sheet'"
-            >File Excel</button>
+            <Button
+              v-for="t in tabs"
+              :key="t.key"
+              variant="tab"
+              size="tab"
+              :active="tab === t.key"
+              class="flex-1 md:flex-none md:px-8"
+              @click="tab = t.key"
+            >{{ t.label }}</Button>
           </div>
 
           <!-- Dán chữ -->
@@ -132,16 +130,11 @@ const submit = () =>
               Nhắn vào nhóm để mọi người đổi biệt danh theo mẫu này, hệ thống tách chính xác hơn.
             </div>
             <div class="sport-title bg-lime px-3 py-2.5 text-2xl text-ink">{{ template }}</div>
-            <button
-              type="button"
-              class="sport-title press min-h-11 border-2 border-lime text-lg"
-              :class="copied ? 'bg-lime text-ink' : 'text-lime hover:bg-lime/10'"
-              @click="copyTemplate"
-            >
+            <Button :variant="copied ? 'lime' : 'outline-lime'" @click="copyTemplate">
               <Transition name="swap" mode="out-in">
                 <span :key="copied ? 'done' : 'idle'" class="inline-block">{{ copied ? '✓ Đã sao chép' : 'Sao chép tin nhắn mẫu' }}</span>
               </Transition>
-            </button>
+            </Button>
           </div>
 
           <div v-if="fillToken" class="mx-5 mt-4 flex flex-col gap-2.5 border-2 border-ink bg-white p-4 md:mx-0 md:p-5">
@@ -150,16 +143,11 @@ const submit = () =>
               Gửi link này vào nhóm. Mỗi người tự điền tên, số, chiều cao, cân nặng, được gợi ý size và không lấy trùng số.
             </div>
             <div class="truncate text-[13px] text-muted">{{ fillUrl }}</div>
-            <button
-              type="button"
-              class="sport-title press min-h-11 text-lg"
-              :class="fillCopied ? 'bg-lime text-ink' : 'bg-ink text-lime hover:bg-[#2a2a2a]'"
-              @click="copyFillLink"
-            >
+            <Button :variant="fillCopied ? 'lime' : 'ink'" @click="copyFillLink">
               <Transition name="swap" mode="out-in">
                 <span :key="fillCopied ? 'done' : 'idle'" class="inline-block">{{ fillCopied ? '✓ Đã sao chép' : 'Sao chép link tự điền' }}</span>
               </Transition>
-            </button>
+            </Button>
             <Link v-if="selfFilled" :href="review.url(token)" class="text-center text-[13px] font-bold underline">
               {{ selfFilled }} người đã tự điền. Xem danh sách →
             </Link>
@@ -172,14 +160,9 @@ const submit = () =>
       <div class="h-5 md:h-10" />
 
       <StickyBar>
-        <button
-          type="submit"
-          :disabled="form.processing"
-          class="sport-title cut-r press flex min-h-[54px] w-full items-center justify-center gap-3 bg-lime text-2xl text-ink disabled:opacity-60"
-        >
-          <Spinner v-if="form.processing" />
+        <Button type="submit" size="lg" :loading="form.processing">
           {{ form.processing ? 'Đang tách danh sách…' : 'Tách danh sách →' }}
-        </button>
+        </Button>
       </StickyBar>
     </form>
   </AppShell>

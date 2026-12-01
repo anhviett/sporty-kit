@@ -3,12 +3,13 @@ import { computed, ref } from 'vue'
 import { useForm, usePoll } from '@inertiajs/vue3'
 import AppShell from '@/components/AppShell.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import Spinner from '@/components/Spinner.vue'
+import SiteHeader from '@/components/site/SiteHeader.vue'
 import StickyBar from '@/components/StickyBar.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import FormField from '@/components/ui/FormField.vue'
 import SelectInput from '@/components/ui/SelectInput.vue'
 import TextInput from '@/components/ui/TextInput.vue'
+import Button from '@/components/ui/Button.vue'
 import { clearErrorsOnChange } from '@/lib/form'
 import { roster, confirmRoster } from '@/routes/orders'
 import { store as memberStore, update as memberUpdate, destroy as memberDestroy } from '@/routes/orders/members'
@@ -84,7 +85,8 @@ const submit = () => form.submit(confirmRoster(props.token))
 
 <template>
   <AppShell>
-    <PageHeader title="Soát lại danh sách" :back-href="roster.url(token)" step="Bước 3/3" :progress="3" />
+    <SiteHeader />
+    <PageHeader bare title="Soát lại danh sách" :back-href="roster.url(token)" step="Bước 3/3" :progress="3" />
 
     <form class="flex flex-1 flex-col" @submit.prevent="submit">
       <div class="mx-auto w-full max-w-5xl md:px-8 md:pt-6">
@@ -142,26 +144,26 @@ const submit = () => form.submit(confirmRoster(props.token))
                 </FormField>
               </div>
               <div class="flex flex-wrap gap-1.5">
-                <button
+                <Button
                   v-for="size in sizes"
                   :key="size"
-                  type="button"
-                  class="sport-title press min-h-10 min-w-12 border-2 border-ink px-2 text-lg"
-                  :class="edit.size === size ? 'bg-lime' : 'bg-white hover:bg-paper'"
+                  variant="choice"
+                  :active="edit.size === size"
+                  class="min-h-10 min-w-12 px-2"
                   :aria-pressed="edit.size === size"
                   @click="edit.size = size"
-                >{{ size }}</button>
+                >{{ size }}</Button>
               </div>
               <SelectInput v-if="hasRoles" v-model="edit.role" :options="roles" size="sm" placeholder="Vị trí (không bắt buộc)" clearable />
               <Transition name="field-msg">
                 <p v-if="edit.errors.size || edit.errors.role" role="alert" class="text-[13px] font-semibold text-red-600">{{ edit.errors.size || edit.errors.role }}</p>
               </Transition>
               <div class="flex gap-2">
-                <button type="button" :disabled="edit.processing" class="sport-title press min-h-11 flex-1 bg-ink text-lg text-lime disabled:opacity-60" @click="save">
+                <Button variant="ink" :disabled="edit.processing" class="flex-1" @click="save">
                   {{ edit.processing ? 'Đang lưu…' : 'Lưu' }}
-                </button>
-                <button type="button" class="sport-title press min-h-11 border-2 border-ink px-4 text-lg hover:bg-paper" @click="close">Huỷ</button>
-                <button type="button" :disabled="edit.processing" class="sport-title press min-h-11 border-2 border-red-600 px-3 text-lg text-red-700 hover:bg-red-50" @click="askRemove(r)">Xoá</button>
+                </Button>
+                <Button variant="outline" @click="close">Huỷ</Button>
+                <Button variant="danger" :disabled="edit.processing" class="px-3" @click="askRemove(r)">Xoá</Button>
               </div>
             </div>
           </div>
@@ -178,33 +180,33 @@ const submit = () => form.submit(confirmRoster(props.token))
               </FormField>
             </div>
             <div class="flex flex-wrap gap-1.5">
-              <button
+              <Button
                 v-for="size in sizes"
                 :key="size"
-                type="button"
-                class="sport-title press min-h-10 min-w-12 border-2 border-ink px-2 text-lg"
-                :class="edit.size === size ? 'bg-lime' : 'bg-white hover:bg-paper'"
+                variant="choice"
+                :active="edit.size === size"
+                class="min-h-10 min-w-12 px-2"
                 :aria-pressed="edit.size === size"
                 @click="edit.size = size"
-              >{{ size }}</button>
+              >{{ size }}</Button>
             </div>
             <SelectInput v-if="hasRoles" v-model="edit.role" :options="roles" size="sm" placeholder="Vị trí (không bắt buộc)" clearable />
             <Transition name="field-msg">
                 <p v-if="edit.errors.size || edit.errors.role" role="alert" class="text-[13px] font-semibold text-red-600">{{ edit.errors.size || edit.errors.role }}</p>
               </Transition>
             <div class="flex gap-2">
-              <button type="button" :disabled="edit.processing" class="sport-title press min-h-11 flex-1 bg-ink text-lg text-lime disabled:opacity-60" @click="save">
+              <Button variant="ink" :disabled="edit.processing" class="flex-1" @click="save">
                 {{ edit.processing ? 'Đang lưu…' : 'Thêm' }}
-              </button>
-              <button type="button" class="sport-title press min-h-11 border-2 border-ink px-4 text-lg hover:bg-paper" @click="close">Huỷ</button>
+              </Button>
+              <Button variant="outline" @click="close">Huỷ</Button>
             </div>
           </div>
-          <button
+          <Button
             v-else
-            type="button"
-            class="sport-title press flex min-h-[72px] items-center justify-center border-2 border-dashed border-ink bg-white/70 text-xl hover:border-solid hover:bg-lime/20"
+            variant="outline"
+            class="min-h-[72px] border-dashed bg-white/70 text-xl hover:border-solid hover:bg-lime/20"
             @click="open(null)"
-          >+ Thêm người</button>
+          >+ Thêm người</Button>
         </div>
 
         <p class="mx-5 mt-4 text-[13px] leading-normal text-ash md:mx-0">Tên in lên áo là phần chữ in hoa ở cột tên. Bấm vào từng dòng để sửa tên, số, size hoặc vị trí.</p>
@@ -223,14 +225,9 @@ const submit = () => form.submit(confirmRoster(props.token))
       />
 
       <StickyBar>
-        <button
-          type="submit"
-          :disabled="form.processing || warnCount > 0 || !rows.length"
-          class="sport-title cut-r press flex min-h-[54px] w-full items-center justify-center gap-3 bg-lime text-2xl text-ink disabled:opacity-60"
-        >
-          <Spinner v-if="form.processing" />
+        <Button type="submit" size="lg" :loading="form.processing" :disabled="warnCount > 0 || !rows.length">
           {{ form.processing ? 'Đang chốt danh sách…' : 'Xác nhận và đặt cọc →' }}
-        </button>
+        </Button>
         <p v-if="warnCount" class="text-center text-[13px] text-amber-300">Còn {{ warnCount }} dòng cần sửa. Bấm vào dòng có viền vàng để sửa.</p>
         <p v-else class="text-center text-[13px] text-ash">Sau khi cọc, danh sách bị khóa. Muốn sửa thì nhắn shop.</p>
       </StickyBar>

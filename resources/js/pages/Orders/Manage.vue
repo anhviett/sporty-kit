@@ -4,6 +4,7 @@ import { usePoll } from '@inertiajs/vue3'
 import AppShell from '@/components/AppShell.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StickyBar from '@/components/StickyBar.vue'
+import Button from '@/components/ui/Button.vue'
 import { home } from '@/routes'
 import { track } from '@/routes/orders'
 
@@ -76,16 +77,11 @@ const copy = async (l) => {
           <div v-for="l in links" :key="l.key" class="flex flex-col gap-2 border-2 border-ink bg-white p-3">
             <div class="text-sm font-bold">{{ l.label }}</div>
             <div class="truncate text-[13px] text-muted">{{ l.url() }}</div>
-            <button
-              type="button"
-              class="sport-title press min-h-11 text-lg"
-              :class="copied === l.key ? 'bg-lime text-ink' : 'bg-ink text-lime hover:bg-[#2a2a2a]'"
-              @click="copy(l)"
-            >
+            <Button :variant="copied === l.key ? 'lime' : 'ink'" @click="copy(l)">
               <Transition name="swap" mode="out-in">
                 <span :key="copied === l.key ? 'done' : 'idle'" class="inline-block">{{ copied === l.key ? '✓ Đã sao chép' : 'Sao chép link' }}</span>
               </Transition>
-            </button>
+            </Button>
           </div>
         </section>
 
