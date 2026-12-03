@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import JerseyIcon from '@/components/JerseyIcon.vue'
 import SectionHeading from '@/components/home/SectionHeading.vue'
+import Button from '@/components/ui/Button.vue'
 import { index as templatesIndex, show as templateShow } from '@/routes/templates'
 
 /**
@@ -28,18 +29,20 @@ const money = (v) => (v == null ? 'Báo giá theo gói' : 'từ ' + new Intl.Num
     <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <SectionHeading eyebrow="Mẫu mới nhất" title="Mẫu áo" highlight="nổi bật" />
       <div class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0" role="tablist">
-        <button
+        <Button
           v-for="t in tabs"
           :key="t.code"
-          type="button"
+          variant="chip"
+          size="sm"
           role="tab"
           :aria-selected="filter === t.code"
-          class="press h-9 flex-none border px-4 text-xs font-bold tracking-wider whitespace-nowrap uppercase"
-          :class="filter === t.code ? 'border-lime bg-lime text-ink' : 'border-rim text-ash hover:border-white/40 hover:text-white'"
+          :active="filter === t.code"
+          class="flex-none border px-4 text-xs font-bold tracking-wider uppercase"
+          :class="filter === t.code ? '' : 'border-rim text-ash hover:border-white/40 hover:text-white'"
           @click="filter = t.code"
         >
           {{ t.name }}
-        </button>
+        </Button>
       </div>
     </div>
 

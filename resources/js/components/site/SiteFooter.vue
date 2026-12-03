@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3'
 import { ref } from 'vue'
 import { ArrowRight, CircleCheck } from 'lucide-vue-next'
 import SiteLogo from '@/components/site/SiteLogo.vue'
+import Button from '@/components/ui/Button.vue'
 import { home } from '@/routes'
 import { index as templatesIndex } from '@/routes/templates'
 
@@ -99,9 +100,9 @@ const subscribe = () => {
             placeholder="Email của bạn"
             class="min-w-0 flex-1 px-3.5 py-2.5 bg-transparent text-sm text-white outline-none placeholder:text-white/35 focus:transform-none focus:shadow-none"
           />
-          <button type="submit" class="press flex w-12 items-center justify-center bg-lime text-ink hover:bg-white" aria-label="Đăng ký">
+          <Button type="submit" plain class="min-h-0 w-12 px-0 hover:bg-white" aria-label="Đăng ký">
             <ArrowRight class="size-5" />
-          </button>
+          </Button>
         </form>
         <Transition name="swap">
           <p v-if="subscribed" class="flex items-center gap-1.5 text-sm text-lime"><CircleCheck class="size-4" /> Đã đăng ký. Cảm ơn bạn!</p>

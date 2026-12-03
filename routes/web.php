@@ -22,6 +22,8 @@ Route::post('/don/{order:manage_token}/danh-sach', [OrderController::class, 'par
 
 Route::get('/don/{order:manage_token}/soat-lai', [OrderController::class, 'review'])->name('orders.review');
 Route::post('/don/{order:manage_token}/soat-lai', [OrderController::class, 'confirmRoster'])->name('orders.confirm-roster');
+Route::post('/don/{order:manage_token}/mo-lai', [OrderController::class, 'reopenRoster'])->name('orders.reopen-roster');
+Route::put('/don/{order:manage_token}/kieu-in', [OrderController::class, 'updatePrintMode'])->name('orders.print-mode');
 
 // Đội trưởng sửa từng dòng ở trang soát lại.
 Route::scopeBindings()->group(function () {

@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import SiteFooter from '@/components/site/SiteFooter.vue'
 import SiteHeader from '@/components/site/SiteHeader.vue'
 import StickyBar from '@/components/StickyBar.vue'
+import Button from '@/components/ui/Button.vue'
 import { index as templatesIndex } from '@/routes/templates'
 import { create as orderCreate } from '@/routes/orders'
 
@@ -112,44 +113,47 @@ const inc = () => { qty.value += 1 }
         <section class="flex flex-col gap-2.5 px-5 pt-3 md:pt-6 lg:px-0 lg:pt-0">
           <h2 class="sport-title text-2xl text-white">Bộ đồ</h2>
           <div class="flex gap-2">
-            <button
+            <Button
               v-for="(b, i) in bundles"
               :key="b.value"
-              type="button"
-              class="press min-h-12 flex-1 border-2 border-ink text-sm"
-              :class="bundle === i ? 'bg-lime font-bold shadow-[3px_3px_0_0_var(--color-ink)]' : 'bg-white font-semibold hover:bg-paper'"
+              variant="choice"
+              plain
+              :active="bundle === i"
+              class="min-h-12 flex-1 px-0 text-sm"
+              :class="bundle === i ? '' : 'font-semibold'"
               @click="bundle = i"
-            >{{ b.label }}</button>
+            >{{ b.label }}</Button>
           </div>
         </section>
 
         <!-- Vải -->
         <section class="flex flex-col gap-2.5 px-5 pt-5 lg:px-0">
           <h2 class="sport-title text-2xl text-white">Loại vải</h2>
-          <button
+          <Button
             v-for="(f, i) in fabrics"
             :key="f.name"
-            type="button"
-            class="press flex min-h-14 items-center justify-between border-2 border-ink px-3.5 text-sm"
-            :class="fabric === i ? 'bg-lime font-bold shadow-[3px_3px_0_0_var(--color-ink)]' : 'bg-white hover:bg-paper'"
+            variant="choice"
+            plain
+            :active="fabric === i"
+            class="min-h-14 justify-between px-3.5 text-sm"
             @click="fabric = i"
           >
             <span :class="fabric === i ? '' : 'font-semibold'">{{ f.name }}</span>
             <span :class="fabric === i ? '' : 'text-muted'">{{ f.extra == null ? '+[giá]' : '+' + new Intl.NumberFormat('vi-VN').format(f.extra) + 'đ' }}</span>
-          </button>
+          </Button>
         </section>
 
         <!-- Số lượng -->
         <section class="flex flex-col gap-2.5 px-5 pt-5 lg:px-0">
           <h2 class="sport-title text-2xl text-white">Số lượng bộ</h2>
           <div class="flex items-center gap-3">
-            <button type="button" aria-label="Giảm" class="press size-12 border-2 border-ink bg-white text-2xl font-bold hover:bg-paper disabled:opacity-40" :disabled="qty <= minQty" @click="dec">−</button>
+            <Button variant="choice" size="icon" aria-label="Giảm" class="size-12 text-2xl font-bold disabled:opacity-40" :disabled="qty <= minQty" @click="dec">−</Button>
             <div class="sport-title relative h-[48px] w-[72px] overflow-hidden text-center text-[40px] leading-[48px] text-white">
               <Transition name="swap">
                 <span :key="qty" class="absolute inset-0">{{ qty }}</span>
               </Transition>
             </div>
-            <button type="button" aria-label="Tăng" class="press size-12 border-2 border-ink bg-lime text-2xl font-bold hover:shadow-[3px_3px_0_0_var(--color-ink)]" @click="inc">+</button>
+            <Button variant="choice" size="icon" active aria-label="Tăng" class="size-12 text-2xl" @click="inc">+</Button>
             <span class="text-[13px] text-ash">Tối thiểu {{ minQty }} bộ</span>
           </div>
         </section>

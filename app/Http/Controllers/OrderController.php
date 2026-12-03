@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
+use App\Enums\PrintMode;
 use App\Http\Requests\ParseRosterRequest;
 use App\Http\Requests\StoreOrderRequest;
 use App\Models\Customer;
@@ -10,16 +11,25 @@ use App\Models\Fabric;
 use App\Models\Order;
 use App\Models\OrderMember;
 use App\Models\Template;
+use App\Services\GeminiRosterReader;
 use App\Services\PriceCalculator;
 use App\Services\RosterChecker;
 use App\Services\RosterParser;
 use App\Services\RosterWriter;
+use App\Services\StaffNotifier;
+use App\Services\VietQr;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use UnexpectedValueException;
 
 class OrderController extends Controller
 {
@@ -125,6 +135,10 @@ class OrderController extends Controller
 
         return Inertia::render('Orders/Roster', [
             'token' => $order->manage_token,
+            'design' => $order->design_path ? Storage::disk('public')->url($order->design_path) : null,
+            // Đơn đặt trên web (dòng áo chính gắn mẫu web) mới quay lại được bước chọn mẫu; đơn nhân viên tạo hộ thì không.
+            'printMode' => $order->print_mode->value,
+            'canGoBack' => $order->items()->where('kind', 'main')->whereNotNull('template_id')->exists(),
             'fillToken' => $order->fill_token,
             'raw' => $order->imports()->where('source', 'paste')->latest('id')->value('raw_text'),
             'selfFilled' => $order->members()->whereNotNull('filled_at')->count(),
@@ -134,10 +148,14 @@ class OrderController extends Controller
     /**
      * Lưu bản gốc, tách danh sách và ghi đè danh sách cũ (khi chưa chốt).
      */
-    public function parseRoster(ParseRosterRequest $request, Order $order, RosterParser $parser, RosterWriter $writer): RedirectResponse
+    public function parseRoster(ParseRosterRequest $request, Order $order, RosterParser $parser, RosterWriter $writer, GeminiRosterReader $reader): RedirectResponse
     {
         if ($order->roster_locked_at) {
             return to_route('orders.manage', $order->manage_token);
+        }
+
+        if ($request->filled('print_mode')) {
+            $order->update(['print_mode' => $request->enum('print_mode', PrintMode::class)]);
         }
 
         if ($request->hasFile('sheet')) {
@@ -157,15 +175,8 @@ class OrderController extends Controller
             return to_route('orders.review', $order->manage_token);
         }
 
-        if ($request->hasFile('image') && ! $request->filled('raw')) {
-            // TODO: đọc ảnh bằng AI rồi tạo order_members như nhánh dán chữ.
-            $order->imports()->create([
-                'source' => 'image',
-                'file_path' => $request->file('image')->store('roster-imports'),
-                'status' => 'pending',
-            ]);
-
-            return to_route('orders.review', $order->manage_token);
+        if ($request->hasFile('media')) {
+            return $this->readRosterMedia($order, $request->file('media'), $parser, $writer, $reader);
         }
 
         $raw = $request->string('raw')->toString();
@@ -177,6 +188,58 @@ class OrderController extends Controller
         ]);
 
         return to_route('orders.review', $order->manage_token);
+    }
+
+    /**
+     * Đọc ảnh chụp màn hình hoặc video quay màn hình bằng Gemini rồi ghi danh sách như khi dán.
+     *
+     * @param  list<UploadedFile>  $files
+     */
+    private function readRosterMedia(Order $order, array $files, RosterParser $parser, RosterWriter $writer, GeminiRosterReader $reader): RedirectResponse
+    {
+        if (! $reader->isConfigured()) {
+            throw ValidationException::withMessages(['media' => 'Chưa bật đọc ảnh/video. Dán chữ hoặc chọn file Excel giúp shop nhé.']);
+        }
+
+        try {
+            $rows = $parser->parseRows($reader->read($files, $order->sport), $order->sport);
+        } catch (ConnectionException|RequestException|UnexpectedValueException $exception) {
+            report($exception);
+
+            throw ValidationException::withMessages(['media' => 'Chưa đọc được ảnh/video (mạng yếu hoặc dịch vụ đang bận). Thử lại sau ít phút, hoặc dán chữ.']);
+        }
+
+        if ($rows === []) {
+            throw ValidationException::withMessages(['media' => 'Không thấy ai trong ảnh/video. Quay rõ phần danh sách hơn, hoặc dán chữ.']);
+        }
+
+        $hasVideo = collect($files)->contains(fn (UploadedFile $file): bool => str_starts_with((string) $file->getMimeType(), 'video/'));
+
+        $writer->replace($order, $rows, [
+            'source' => $hasVideo ? 'video' : 'image',
+            'parser' => 'gemini',
+            // Nguyên văn Gemini đọc được, để đối chiếu khi cần.
+            'raw_text' => implode("\n", array_column($rows, 'raw_text')),
+        ]);
+
+        return to_route('orders.review', $order->manage_token);
+    }
+
+    /**
+     * Đổi kiểu in (tên + số hay chỉ số) ở bước soát lại, rồi tính lại dòng thiếu tên.
+     */
+    public function updatePrintMode(Request $request, Order $order, RosterChecker $checker): RedirectResponse
+    {
+        if ($order->roster_locked_at) {
+            return to_route('orders.manage', $order->manage_token);
+        }
+
+        $request->validate(['print_mode' => ['required', Rule::enum(PrintMode::class)]]);
+
+        $order->update(['print_mode' => $request->enum('print_mode', PrintMode::class)]);
+        $checker->refresh($order);
+
+        return back();
     }
 
     /**
@@ -192,6 +255,7 @@ class OrderController extends Controller
 
         return Inertia::render('Orders/Review', [
             'token' => $order->manage_token,
+            'printMode' => $order->print_mode->value,
             'sizes' => array_values($order->sport->setting('sizes', [])),
             'roles' => $roles === [] ? (object) [] : $roles,
             'rows' => $order->members()->orderBy('id')->get()->map(fn (OrderMember $member): array => [
@@ -225,7 +289,7 @@ class OrderController extends Controller
     /**
      * Chốt danh sách: khóa, tính giá theo số người thật và tiền cọc.
      */
-    public function confirmRoster(Order $order): RedirectResponse
+    public function confirmRoster(Order $order, StaffNotifier $notifier): RedirectResponse
     {
         if ($order->roster_locked_at) {
             return to_route('orders.manage', $order->manage_token);
@@ -237,14 +301,15 @@ class OrderController extends Controller
             throw ValidationException::withMessages(['rows' => 'Danh sách chưa có ai. Quay lại bước trước để dán danh sách.']);
         }
 
-        if ($members->contains(fn (OrderMember $member): bool => in_array($member->flag, RosterChecker::BLOCKING_FLAGS, true))) {
-            throw ValidationException::withMessages(['rows' => 'Danh sách còn dòng cần sửa.']);
-        }
+        // Còn dòng thiếu thông tin vẫn cho chốt (đội trưởng đã được hỏi lại); shop liên hệ bổ sung trước khi in.
+        $needsFixing = $members->filter(fn (OrderMember $member): bool => in_array($member->flag, RosterChecker::BLOCKING_FLAGS, true))->count();
 
-        DB::transaction(function () use ($order, $members): void {
+        DB::transaction(function () use ($order, $members, $needsFixing): void {
             $quantity = $members->count();
-            $item = $order->items()->with('fabric')->where('kind', 'main')->firstOrFail();
-            $unitPrice = $this->prices->unitPrice($order->sport, $item->bundle, $quantity, $item->fabric);
+            $item = $order->ensureMainItem()->load('fabric');
+            // Đơn giá nhân viên đã nhập trước (giá thoả thuận ngoài web) được giữ nguyên; không có thì tính theo bảng giá.
+            $agreedPrice = $order->unit_price;
+            $unitPrice = $agreedPrice ?? $this->prices->unitPrice($order->sport, $item->bundle, $quantity, $item->fabric);
             $total = $unitPrice === null ? null : $unitPrice * $quantity;
 
             $item->update(['qty' => $quantity, 'unit_price' => $unitPrice]);
@@ -255,21 +320,72 @@ class OrderController extends Controller
                 'qty' => $quantity,
                 'unit_price' => $unitPrice,
                 'total' => $total,
-                'deposit' => $this->prices->deposit($total),
+                'deposit' => $agreedPrice !== null && $order->deposit !== null ? $order->deposit : $this->prices->deposit($total),
             ]);
 
-            $order->events()->create(['status' => OrderStatus::RosterLocked->value, 'note' => 'Đội trưởng chốt danh sách '.$quantity.' người.']);
+            $order->events()->create([
+                'status' => OrderStatus::RosterLocked->value,
+                'note' => 'Đội trưởng chốt danh sách '.$quantity.' người.'.($needsFixing > 0 ? ' Còn '.$needsFixing.' dòng thiếu thông tin, shop cần liên hệ bổ sung.' : ''),
+            ]);
         });
+
+        $notifier->orderUpdate(
+            $order,
+            'Đơn '.$order->code.' đã chốt danh sách',
+            $order->captain_name.' · '.$order->qty.' người'
+                .($order->deposit !== null ? ' · chờ cọc '.number_format($order->deposit, 0, ',', '.').'đ' : '')
+                .($needsFixing > 0 ? ' · '.$needsFixing.' dòng cần bổ sung' : ''),
+        );
 
         return to_route('orders.manage', $order->manage_token);
     }
 
     /**
+     * Mở lại danh sách đã chốt để đội trưởng sửa tiếp, khi shop chưa nhận đồng nào.
+     * Đơn giá tự tính lúc chốt được xoá để lần chốt sau tính lại theo số người mới; giá nhân viên thoả thuận thì giữ.
+     */
+    public function reopenRoster(Order $order): RedirectResponse
+    {
+        if (! $order->canReopenRoster()) {
+            return to_route('orders.manage', $order->manage_token);
+        }
+
+        DB::transaction(function () use ($order): void {
+            $item = $order->ensureMainItem()->load('fabric');
+            $computedPrice = $this->prices->unitPrice($order->sport, $item->bundle, (int) $order->qty, $item->fabric);
+            $priceWasComputed = $order->unit_price === null || $order->unit_price === $computedPrice;
+
+            $order->update([
+                'status' => OrderStatus::Draft,
+                'roster_locked_at' => null,
+                ...($priceWasComputed ? ['unit_price' => null, 'total' => null, 'deposit' => null] : []),
+            ]);
+
+            $order->events()->create(['status' => OrderStatus::Draft->value, 'note' => 'Đội trưởng mở lại danh sách để sửa.']);
+        });
+
+        return to_route('orders.review', $order->manage_token);
+    }
+
+    /**
      * Trang riêng của đội trưởng: cọc, link theo dõi, danh sách.
      */
-    public function manage(Order $order): Response
+    public function manage(Order $order, VietQr $vietQr): Response|RedirectResponse
     {
+        // Đơn chưa chốt danh sách (vd: nhân viên tạo hộ rồi gửi link này) thì đưa đội trưởng vào bước nhập danh sách.
+        if ($order->roster_locked_at === null && $order->status === OrderStatus::Draft) {
+            return to_route('orders.roster', $order->manage_token);
+        }
+
         $order->load('team');
+        $paid = $order->paidAmount();
+        $cancelled = $order->status === OrderStatus::Cancelled;
+        $deposited = $order->isDeposited();
+        // Sau khi đã cọc: phần còn lại của tổng đơn. Trước đó: phần cọc còn thiếu.
+        $balance = $order->total === null ? null : max($order->total - $paid, 0);
+        $amountDue = $deposited
+            ? $balance
+            : ($order->deposit === null ? null : max($order->deposit - $paid, 0));
 
         return Inertia::render('Orders/Manage', [
             'token' => $order->track_token,
@@ -277,13 +393,20 @@ class OrderController extends Controller
                 'team' => $order->team->name,
                 'code' => $order->display_code,
                 'deposit' => $order->deposit,
-                'paid' => $order->paidAmount(),
-                'deposited' => $order->isDeposited(),
+                'total' => $order->total,
+                'paid' => $paid,
+                'balance' => $balance,
+                'deposited' => $deposited,
+                'cancelled' => $cancelled,
                 'bank' => config('shop.bank.name') ?? '[Ngân hàng]',
                 'account' => config('shop.bank.account') ?? '[Số tài khoản]',
                 'content' => $order->code,
+                'qr' => $cancelled || $amountDue === 0 ? null : $vietQr->imageUrl($amountDue, (string) $order->code),
+                'design' => $order->design_path ? Storage::disk('public')->url($order->design_path) : null,
             ],
             'members' => $this->memberRows($order),
+            // Có giá trị khi còn được mở lại danh sách để sửa (chưa trả đồng nào).
+            'editToken' => $order->canReopenRoster() ? $order->manage_token : null,
         ]);
     }
 
@@ -294,11 +417,23 @@ class OrderController extends Controller
     {
         $order->load('team');
         $current = $order->status->trackStep();
+        // Ảnh tiến độ mới nhất shop cho khách xem: mỗi lần cập nhật có ảnh thì ảnh mới thay ảnh cũ.
+        $latestPhoto = $order->events()
+            ->where('is_public', true)
+            ->whereNotNull('photo_path')
+            ->latest('id')
+            ->first();
 
         return Inertia::render('Orders/Track', [
             'team' => $order->team->name,
             'status' => $order->status->label(),
+            'cancelled' => $order->status === OrderStatus::Cancelled,
             'eta' => $order->due_date?->format('d/m/Y') ?? '[ngày dự kiến]',
+            'photo' => $latestPhoto === null ? null : [
+                'url' => Storage::disk('public')->url((string) $latestPhoto->photo_path),
+                'note' => $latestPhoto->note,
+                'at' => $latestPhoto->created_at->format('H:i d/m/Y'),
+            ],
             'steps' => collect(self::TRACK_STEPS)->map(fn (string $title, int $index): array => [
                 'title' => $title,
                 'state' => match (true) {

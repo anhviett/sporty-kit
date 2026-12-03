@@ -24,13 +24,19 @@ return [
     | Tỉ lệ cọc khi chốt danh sách và tài khoản nhận cọc (hiện ở trang
     | quản lý đơn của đội trưởng). Nội dung chuyển khoản là mã đơn.
     |
+    | "bin" là mã ngân hàng theo chuẩn VietQR (vd. 970436 hoặc "vcb" cho
+    | Vietcombank), cần cùng số tài khoản để hiện mã QR chuyển khoản.
+    | "holder" là tên chủ tài khoản, in dưới mã QR.
+    |
     */
 
     'deposit_rate' => (float) env('SHOP_DEPOSIT_RATE', 0.5),
 
     'bank' => [
         'name' => env('SHOP_BANK_NAME'),
+        'bin' => env('SHOP_BANK_BIN'),
         'account' => env('SHOP_BANK_ACCOUNT'),
+        'holder' => env('SHOP_BANK_HOLDER'),
     ],
 
     /*

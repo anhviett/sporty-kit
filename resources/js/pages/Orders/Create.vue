@@ -3,11 +3,12 @@ import { Link, useForm } from '@inertiajs/vue3'
 import AppShell from '@/components/AppShell.vue'
 import JerseyIcon from '@/components/JerseyIcon.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import Spinner from '@/components/Spinner.vue'
+import SiteHeader from '@/components/site/SiteHeader.vue'
 import StickyBar from '@/components/StickyBar.vue'
 import DatePicker from '@/components/ui/DatePicker.vue'
 import FormField from '@/components/ui/FormField.vue'
 import TextInput from '@/components/ui/TextInput.vue'
+import Button from '@/components/ui/Button.vue'
 import { clearErrorsOnChange, pattern, required, validate } from '@/lib/form'
 import { Phone, Shield, User } from 'lucide-vue-next'
 import { show as templateShow } from '@/routes/templates'
@@ -60,7 +61,8 @@ const submit = () => {
 
 <template>
   <AppShell>
-    <PageHeader title="Tạo đơn" :back-href="selection ? templateShow.url(selection.id) : templatesIndex.url()" step="Bước 1/3" :progress="1" />
+    <SiteHeader />
+    <PageHeader bare title="Tạo đơn" :back-href="selection ? templateShow.url(selection.id) : templatesIndex.url()" step="Bước 1/3" :progress="1" />
 
     <form class="flex flex-1 flex-col" novalidate @submit.prevent="submit">
       <div class="mx-auto w-full max-w-3xl md:px-8 md:pt-6">
@@ -112,14 +114,9 @@ const submit = () => {
       </div>
 
       <StickyBar>
-        <button
-          type="submit"
-          :disabled="form.processing"
-          class="sport-title cut-r press flex min-h-[54px] w-full items-center justify-center gap-3 bg-lime text-[22px] text-ink disabled:opacity-60"
-        >
-          <Spinner v-if="form.processing" />
+        <Button type="submit" size="lg" :loading="form.processing" class="text-[22px]">
           {{ form.processing ? 'Đang tạo đơn…' : 'Tiếp tục: thêm danh sách đội →' }}
-        </button>
+        </Button>
         <p class="text-center text-[13px] text-ash">Không cần tạo tài khoản. Bạn nhận một đường link để theo dõi đơn.</p>
       </StickyBar>
     </form>

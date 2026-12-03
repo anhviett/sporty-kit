@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ChevronDown, Menu, Search, X } from 'lucide-vue-next'
 import SiteLogo from '@/components/site/SiteLogo.vue'
+import Button from '@/components/ui/Button.vue'
 import { home } from '@/routes'
 import { index as templatesIndex } from '@/routes/templates'
 
@@ -117,15 +118,9 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
           <a :href="ctaHref || templatesIndex.url()" class="cut-both press ml-2 hidden h-10 items-center bg-lime px-5 text-xs font-bold tracking-wider text-ink uppercase hover:bg-white sm:flex">
             Đặt áo ngay
           </a>
-          <button
-            type="button"
-            class="press flex size-10 items-center justify-center text-white hover:text-lime lg:hidden"
-            :aria-expanded="menuOpen"
-            aria-label="Mở menu"
-            @click="menuOpen = !menuOpen"
-          >
+          <Button variant="ghost" size="icon" class="lg:hidden" :aria-expanded="menuOpen" aria-label="Mở menu" @click="menuOpen = !menuOpen">
             <component :is="menuOpen ? X : Menu" class="size-6" />
-          </button>
+          </Button>
         </div>
       </div>
 

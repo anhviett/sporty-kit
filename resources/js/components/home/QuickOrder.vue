@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3'
 import { ArrowRight, Layers, Shirt, Users } from 'lucide-vue-next'
 import { computed, reactive, watch } from 'vue'
 import SelectInput from '@/components/ui/SelectInput.vue'
+import Button from '@/components/ui/Button.vue'
 import { index as templatesIndex } from '@/routes/templates'
 
 /**
@@ -80,13 +81,10 @@ const submit = () => router.visit(templatesIndex.url({ query: { mon: form.sport 
         </Transition>
       </div>
 
-      <button
-        type="submit"
-        class="group press flex h-14 items-center justify-center gap-2 bg-lime px-8 text-sm font-bold tracking-wider text-ink uppercase hover:bg-white sm:col-span-2 lg:col-span-1 lg:h-auto"
-      >
+      <Button type="submit" plain class="group h-14 gap-2 px-8 text-sm font-bold tracking-wider uppercase hover:bg-white sm:col-span-2 lg:col-span-1 lg:h-auto">
         Xem mẫu
         <ArrowRight class="size-4 transition-transform duration-200 group-hover:translate-x-1" />
-      </button>
+      </Button>
     </form>
   </section>
 </template>
