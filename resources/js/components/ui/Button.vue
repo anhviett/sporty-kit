@@ -75,7 +75,7 @@ const variantClass = (variant, active, dark) => {
 
 const classes = computed(() =>
   cn(
-    'press inline-flex items-center justify-center gap-3 disabled:opacity-60',
+    'press inline-flex items-center justify-center gap-3 disabled:opacity-60 cursor-pointer',
     !props.plain && !['sm', 'icon'].includes(props.size) && 'sport-title',
     sizes[props.size] ?? sizes.md,
     variantClass(props.variant, props.active, props.dark),

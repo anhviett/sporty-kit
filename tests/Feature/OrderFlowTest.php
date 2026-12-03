@@ -136,14 +136,15 @@ it('marks blocking rows as warnings on the review page', function () {
             ->where('rows.0.size', 'Chọn'));
 });
 
-it('refuses to confirm while a row still needs fixing', function () {
+it('confirms a roster that still needs fixing and tells the shop', function () {
     $order = draftOrder($this->football, $this->template, $this->fabric);
     OrderMember::factory()->for($order->items()->first(), 'item')->missingSize()->create(['order_id' => $order->id]);
 
     $this->post(route('orders.confirm-roster', $order->manage_token))
-        ->assertSessionHasErrors('rows');
+        ->assertRedirect(route('orders.manage', $order->manage_token));
 
-    expect($order->fresh()->roster_locked_at)->toBeNull();
+    expect($order->fresh()->roster_locked_at)->not->toBeNull()
+        ->and($order->events()->sole()->note)->toContain('Còn 1 dòng thiếu thông tin');
 });
 
 it('locks the roster and prices the order by the real head count', function () {

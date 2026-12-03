@@ -46,20 +46,143 @@ class RosterParser
         $sizes = $sport->setting('sizes', ['S', 'M', 'L', 'XL', '2XL', '3XL']);
         $hasGoalkeeper = array_key_exists('goalkeeper', $sport->setting('roles') ?? []);
         $numberRequired = (bool) $sport->setting('number.required', true);
+        $normalizedSizes = array_values(array_map(fn (string $s): string => Str::upper($s), $sizes));
 
-        $rows = [];
+        $lines = [];
 
         foreach (preg_split('/\R/u', $text) ?: [] as $line) {
             $raw = trim($line);
 
-            if ($raw === '') {
+            if ($raw !== '' && ! $this->isNoiseLine($raw)) {
+                $lines[] = $raw;
+            }
+        }
+
+        // Danh sách biệt danh Messenger (chép tay hoặc đọc từ ảnh): mỗi người là dòng "XL-28" rồi dòng tên thật.
+        $codeLines = count(array_filter($lines, fn (string $line): bool => $this->parseCode($line, $normalizedSizes) !== null));
+        $codeFirst = $codeLines >= 2 && $this->parseCode($lines[0], $normalizedSizes) !== null;
+
+        $rows = [];
+
+        for ($i = 0, $count = count($lines); $i < $count; $i++) {
+            $code = $this->parseCode($lines[$i], $normalizedSizes);
+
+            if ($code !== null) {
+                $nameLine = $codeFirst && isset($lines[$i + 1]) && $this->isNameLine($lines[$i + 1], $normalizedSizes) ? $lines[++$i] : null;
+                $rows[] = $this->codeRow($code, $nameLine, $lines[$i - ($nameLine !== null ? 1 : 0)]);
+
                 continue;
             }
 
-            $rows[] = $this->parseLine($raw, $sizes, $hasGoalkeeper, $numberRequired);
+            $rows[] = $this->parseLine($lines[$i], $sizes, $hasGoalkeeper, $numberRequired);
         }
 
-        return $this->flagDuplicateNumbers($rows);
+        return $this->flagDuplicateNumbers($this->dropExactDuplicates($rows));
+    }
+
+    /**
+     * Dòng chỉ có size và số áo, viết kiểu biệt danh: "XL-28", "28 XL", "l.15". Sửa luôn lỗi đọc ảnh hay gặp ("xi-17", "x1-17" là XL).
+     *
+     * @param  list<string>  $sizes
+     * @return array{size: string, number: string}|null
+     */
+    private function parseCode(string $line, array $sizes): ?array
+    {
+        $line = Str::upper(trim($line));
+        $separator = '[\s\-–—_.:,;|\/]*';
+
+        foreach ([
+            '/^(?<size>[0-9]?X{0,3}[SML1I|]){1}'.$separator.'(?<number>\d{1,2})$/u',
+            '/^(?<number>\d{1,2})'.$separator.'(?<size>[0-9]?X{0,3}[SML1I|])$/u',
+        ] as $pattern) {
+            if (preg_match($pattern, $line, $match)) {
+                $size = $this->matchSize((string) preg_replace('/(?<=X)[1I|]$/', 'L', $match['size']), $sizes);
+
+                return $size === null ? null : ['size' => $size, 'number' => $match['number']];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Dòng chỉ có tên (không số, không phải size), dùng để ghép với dòng biệt danh ngay trên.
+     *
+     * @param  list<string>  $sizes
+     */
+    private function isNameLine(string $line, array $sizes): bool
+    {
+        return preg_match('/\p{L}/u', $line) === 1
+            && preg_match('/\d/u', $line) === 0
+            && $this->matchSize(Str::upper(trim($line)), $sizes) === null
+            && count(preg_split('/\s+/u', trim($line)) ?: []) <= 6;
+    }
+
+    /**
+     * Chữ của giao diện chụp vào ảnh ("Biệt danh", "Đặt biệt danh") hoặc dòng không có chữ, không có số.
+     */
+    private function isNoiseLine(string $line): bool
+    {
+        $normalized = SpreadsheetReader::normalize($line);
+
+        if ($normalized === '') {
+            return true;
+        }
+
+        return str_word_count($normalized) <= 4
+            && preg_match('/\b(biet danh|nickname|nicknames|set nickname)\b/', $normalized) === 1;
+    }
+
+    /**
+     * @param  array{size: string, number: string}  $code
+     * @return RosterRow
+     */
+    private function codeRow(array $code, ?string $name, string $codeLine): array
+    {
+        $name = $name !== null ? trim((string) preg_replace('/\s+/u', ' ', $name)) : null;
+
+        return [
+            'print_name' => $name !== null ? Str::limit(Str::upper($name), 60, '') : null,
+            'number' => $code['number'],
+            'size' => $code['size'],
+            'role' => null,
+            'gender' => null,
+            'height_cm' => null,
+            'weight_kg' => null,
+            'raw_text' => Str::limit($codeLine.($name !== null ? ' / '.$name : ''), 250, ''),
+            'flag' => null,
+            'flag_note' => null,
+        ];
+    }
+
+    /**
+     * Bỏ dòng giống hệt dòng trước (cùng tên, số, size): thường do hai ảnh chụp nối tiếp chồng lên nhau.
+     * Khác tên mà cùng số thì giữ lại để báo trùng số.
+     *
+     * @param  list<RosterRow>  $rows
+     * @return list<RosterRow>
+     */
+    private function dropExactDuplicates(array $rows): array
+    {
+        $seen = [];
+        $kept = [];
+
+        foreach ($rows as $row) {
+            if ($row['number'] === null && $row['print_name'] === null) {
+                $kept[] = $row;
+
+                continue;
+            }
+
+            $key = implode('|', [SpreadsheetReader::normalize((string) $row['print_name']), $row['number'], $row['size']]);
+
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $kept[] = $row;
+            }
+        }
+
+        return $kept;
     }
 
     /**
@@ -163,6 +286,38 @@ class RosterParser
         }
 
         return $this->flagDuplicateNumbers($parsed);
+    }
+
+    /**
+     * Danh sách đã tách sẵn theo cột (GeminiRosterReader đọc từ ảnh/video): chuẩn hoá và gắn cờ như dòng Excel.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<RosterRow>
+     */
+    public function parseRows(array $rows, Sport $sport): array
+    {
+        $parsed = [];
+
+        foreach ($rows as $row) {
+            $data = [];
+
+            foreach (['print_name', 'number', 'size', 'role'] as $column) {
+                $value = is_scalar($row[$column] ?? null) ? trim((string) $row[$column]) : '';
+                $data[$column] = $value !== '' ? $value : null;
+            }
+
+            if (array_filter($data, fn (?string $value): bool => $value !== null) === []) {
+                continue;
+            }
+
+            $raw = is_string($row['raw'] ?? null) && trim($row['raw']) !== ''
+                ? trim($row['raw'])
+                : implode(' - ', array_filter($data, fn (?string $value): bool => $value !== null));
+
+            $parsed[] = $this->parseColumns($data, Str::limit($raw, 250, ''), $sport);
+        }
+
+        return $this->flagDuplicateNumbers($this->dropExactDuplicates($parsed));
     }
 
     /**

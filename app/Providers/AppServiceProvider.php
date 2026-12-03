@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Models\User;
 use App\Policies\RolePolicy;
 use Carbon\CarbonImmutable;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\DateTimePicker;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +31,28 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureAuthorization();
+        $this->configureFilament();
+    }
+
+    /**
+     * Ô chọn ngày trong trang quản trị dùng lịch của Filament (thay lịch mặc định của trình duyệt),
+     * hiện ngày kiểu Việt Nam, tuần bắt đầu từ thứ Hai.
+     */
+    protected function configureFilament(): void
+    {
+        DatePicker::configureUsing(fn (DatePicker $picker): DatePicker => $picker
+            ->native(false)
+            ->displayFormat('d/m/Y')
+            ->locale('vi')
+            ->weekStartsOnMonday()
+            ->closeOnDateSelection());
+
+        DateTimePicker::configureUsing(fn (DateTimePicker $picker): DateTimePicker => $picker
+            ->native(false)
+            ->displayFormat('d/m/Y H:i')
+            ->seconds(false)
+            ->locale('vi')
+            ->weekStartsOnMonday());
     }
 
     /**

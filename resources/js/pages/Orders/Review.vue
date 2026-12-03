@@ -11,7 +11,7 @@ import SelectInput from '@/components/ui/SelectInput.vue'
 import TextInput from '@/components/ui/TextInput.vue'
 import Button from '@/components/ui/Button.vue'
 import { clearErrorsOnChange } from '@/lib/form'
-import { roster, confirmRoster } from '@/routes/orders'
+import { roster, confirmRoster, printMode as printModeRoute } from '@/routes/orders'
 import { store as memberStore, update as memberUpdate, destroy as memberDestroy } from '@/routes/orders/members'
 
 // level: 'ok' (ổn), 'info' (đã tự xử lý, cho bạn biết), 'warn' (cần sửa).
@@ -21,11 +21,29 @@ const props = defineProps({
   sizes: { type: Array, default: () => ['S', 'M', 'L', 'XL', '2XL', '3XL'] },
   roles: { type: Object, default: () => ({}) },
   rows: { type: Array, default: () => [] },
+  printMode: { type: String, default: 'name_number' }, // App\Enums\PrintMode: in tên thì thiếu tên là lỗi cần sửa
 })
+
+// Đổi kiểu in ngay tại đây; server tính lại dòng thiếu tên.
+const printModes = [
+  { value: 'name_number', label: 'In tên + số' },
+  { value: 'number_only', label: 'Chỉ in số' },
+]
+const modeForm = useForm({ print_mode: props.printMode })
+const changeMode = (value) => {
+  if (value === props.printMode || modeForm.processing) return
+  modeForm.print_mode = value
+  modeForm.submit(printModeRoute(props.token), { preserveScroll: true, only: ['rows', 'printMode'] })
+}
 
 const warnCount = computed(() => props.rows.filter((r) => r.level === 'warn').length)
 const okCount = computed(() => props.rows.length - warnCount.value)
 const hasRoles = computed(() => Object.keys(props.roles).length > 0)
+
+// Chỉ in số: vẫn giữ tên (để biết áo của ai, đổi lại kiểu in không mất dữ liệu) nhưng làm mờ đi.
+const namePrinted = computed(() => props.printMode !== 'number_only')
+const nameLabel = computed(() => (namePrinted.value ? 'Tên in' : 'Tên (không in)'))
+const namePlaceholder = computed(() => (namePrinted.value ? 'Tên in' : 'Tên để nhận áo'))
 
 // Người trong đội tự điền qua link thì danh sách tự cập nhật (tạm dừng khi đang sửa một dòng).
 const { start: startPoll, stop: stopPoll } = usePoll(10000, { only: ['rows'] }, { background: 'pause', mode: 'rest' })
@@ -79,7 +97,22 @@ const remove = () => {
 // Server chốt theo danh sách đã lưu, không nhận lại rows từ trình duyệt.
 const form = useForm({})
 
-// Nút xác nhận bị khóa khi còn dòng cảnh báo (server cũng chặn).
+// Bấm nút thì hỏi lại trước khi chốt. Còn dòng cần sửa vẫn gửi được: shop liên hệ bổ sung sau.
+const confirmingRoster = ref(false)
+const askConfirmRoster = () => {
+  if (!props.rows.length || form.processing) return
+  confirmingRoster.value = true
+}
+const confirmTitle = computed(() =>
+  warnCount.value ? `Còn ${warnCount.value} dòng chưa đủ thông tin` : `Chốt danh sách ${props.rows.length} người?`,
+)
+const confirmDescription = computed(() => {
+  const mode = `Áo ${props.printMode === 'number_only' ? 'chỉ in số' : 'in tên + số'}, ${props.rows.length} người.`
+  const after = 'Bạn vẫn sửa lại được cho đến khi shop nhận cọc.'
+  return warnCount.value
+    ? `${mode} Các dòng viền vàng còn thiếu tên, số hoặc size. Gửi luôn thì shop sẽ liên hệ để bổ sung trước khi in. ${after}`
+    : `${mode} Sau khi chốt, shop tính tiền theo số người và gửi thông tin đặt cọc. ${after}`
+})
 const submit = () => form.submit(confirmRoster(props.token))
 </script>
 
@@ -88,7 +121,7 @@ const submit = () => form.submit(confirmRoster(props.token))
     <SiteHeader />
     <PageHeader bare title="Soát lại danh sách" :back-href="roster.url(token)" step="Bước 3/3" :progress="3" />
 
-    <form class="flex flex-1 flex-col" @submit.prevent="submit">
+    <form class="flex flex-1 flex-col" @submit.prevent="askConfirmRoster">
       <div class="mx-auto w-full max-w-5xl md:px-8 md:pt-6">
         <!-- Tổng kết -->
         <div class="stagger mx-5 mt-4 flex items-center gap-3 bg-ink px-4 py-3.5 md:mx-0 md:mt-0 md:px-6 md:py-5">
@@ -99,7 +132,22 @@ const submit = () => form.submit(confirmRoster(props.token))
           <div v-if="warnCount" class="sport-title animate-pop bg-amber-400 px-3 py-1.5 text-lg text-ink">{{ warnCount }} cần sửa</div>
         </div>
 
-        <p v-if="form.errors.rows" class="mx-5 mt-3 bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-800 md:mx-0">{{ form.errors.rows }} Sửa các dòng được đánh dấu rồi xác nhận lại.</p>
+        <div class="stagger mx-5 mt-3 flex flex-wrap items-center gap-2 md:mx-0" style="--i: 1">
+          <span class="text-sm font-semibold text-white">Áo in:</span>
+          <Button
+            v-for="m in printModes"
+            :key="m.value"
+            variant="chip"
+            size="sm"
+            :active="printMode === m.value"
+            :disabled="modeForm.processing"
+            :aria-pressed="printMode === m.value"
+            @click="changeMode(m.value)"
+          >{{ m.label }}</Button>
+          <span class="text-[13px] text-ash">{{ printMode === 'number_only' ? 'Tên chỉ để biết áo của ai, xưởng không in.' : 'Mỗi người cần có tên in.' }}</span>
+        </div>
+
+        <p v-if="form.errors.rows" class="mx-5 mt-3 bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-800 md:mx-0">{{ form.errors.rows }}</p>
 
         <!-- Danh sách: 1 cột trên điện thoại, 2 cột trên tablet/PC. Bấm vào dòng để sửa. -->
         <div class="grid gap-2.5 px-5 pt-3 md:grid-cols-2 md:gap-3 md:px-0 md:pt-5">
@@ -114,10 +162,12 @@ const submit = () => form.submit(confirmRoster(props.token))
               <button type="button" class="flex items-center gap-2.5 text-left" :aria-label="`Sửa ${r.name}`" @click="open(r)">
                 <div class="sport-title flex size-12 flex-none items-center justify-center bg-ink text-[28px] text-lime">{{ r.num }}</div>
                 <div class="min-w-0 flex-1">
-                  <div class="text-[15px] font-bold">{{ r.name }}<span v-if="r.role" class="text-xs font-medium text-muted"> {{ r.role }}</span></div>
+                  <div class="text-[15px]" :class="namePrinted ? 'font-bold' : 'hidden'">
+                    {{ r.name }}<span v-if="r.role" class="text-xs font-medium text-muted"> {{ r.role }}</span>
+                  </div>
                   <div class="mt-0.5 truncate text-xs text-muted">
                     <template v-if="r.self">Tự điền qua link<template v-if="r.measure"> · {{ r.measure }}</template></template>
-                    <template v-else-if="r.raw">Gốc: “{{ r.raw }}”</template>
+                    <template v-else-if="r.raw">Tên ở messenger: “{{ r.raw }}”</template>
                     <template v-else>Đội trưởng thêm</template>
                   </div>
                 </div>
@@ -136,8 +186,8 @@ const submit = () => form.submit(confirmRoster(props.token))
             <!-- Form sửa tại chỗ -->
             <div v-else class="flex flex-col gap-2.5" @keydown.enter="saveOnEnter">
               <div class="grid grid-cols-[1fr_96px] gap-2">
-                <FormField label="Tên in" :error="edit.errors.print_name">
-                  <TextInput v-model="edit.print_name" size="sm" maxlength="30" uppercase clearable placeholder="Tên in" />
+                <FormField :label="nameLabel" :error="edit.errors.print_name">
+                  <TextInput v-model="edit.print_name" size="sm" maxlength="30" uppercase clearable :placeholder="namePlaceholder" />
                 </FormField>
                 <FormField label="Số" :error="edit.errors.number">
                   <TextInput v-model="edit.number" size="sm" inputmode="numeric" maxlength="2" placeholder="0–99" />
@@ -172,8 +222,8 @@ const submit = () => form.submit(confirmRoster(props.token))
           <div v-if="editing === 'new'" class="flex flex-col gap-2.5 border-2 border-ink bg-white p-3" @keydown.enter="saveOnEnter">
             <div class="sport-title text-xl">Thêm người</div>
             <div class="grid grid-cols-[1fr_96px] gap-2">
-              <FormField label="Tên in" :error="edit.errors.print_name">
-                <TextInput v-model="edit.print_name" size="sm" maxlength="30" uppercase clearable placeholder="Tên in" />
+              <FormField :label="nameLabel" :error="edit.errors.print_name">
+                <TextInput v-model="edit.print_name" size="sm" maxlength="30" uppercase clearable :placeholder="namePlaceholder" />
               </FormField>
               <FormField label="Số" :error="edit.errors.number">
                 <TextInput v-model="edit.number" size="sm" inputmode="numeric" maxlength="2" placeholder="0–99" />
@@ -224,11 +274,22 @@ const submit = () => form.submit(confirmRoster(props.token))
         @confirm="remove"
       />
 
+      <ConfirmDialog
+        v-model:open="confirmingRoster"
+        :danger="warnCount > 0"
+        :title="confirmTitle"
+        :description="confirmDescription"
+        :confirm-label="warnCount ? 'Vẫn gửi đi' : 'Chốt và đặt cọc'"
+        cancel-label="Xem lại"
+        :loading="form.processing"
+        @confirm="submit"
+      />
+
       <StickyBar>
-        <Button type="submit" size="lg" :loading="form.processing" :disabled="warnCount > 0 || !rows.length">
+        <Button type="submit" size="lg" :loading="form.processing" :disabled="!rows.length">
           {{ form.processing ? 'Đang chốt danh sách…' : 'Xác nhận và đặt cọc →' }}
         </Button>
-        <p v-if="warnCount" class="text-center text-[13px] text-amber-300">Còn {{ warnCount }} dòng cần sửa. Bấm vào dòng có viền vàng để sửa.</p>
+        <p v-if="warnCount" class="text-center text-[13px] text-amber-300">Còn {{ warnCount }} dòng cần sửa. Bấm vào dòng viền vàng để sửa, hoặc gửi luôn để shop liên hệ bổ sung.</p>
         <p v-else class="text-center text-[13px] text-ash">Sau khi cọc, danh sách bị khóa. Muốn sửa thì nhắn shop.</p>
       </StickyBar>
     </form>

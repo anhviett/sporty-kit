@@ -30,6 +30,10 @@ class OrderInfolist
                             ->badge(),
                         TextEntry::make('sport.name')
                             ->label('Môn'),
+                        TextEntry::make('print_mode')
+                            ->label('Kiểu in')
+                            ->badge()
+                            ->color(fn (Order $record): string => $record->print_mode->requiresName() ? 'gray' : 'warning'),
                         TextEntry::make('team.name')
                             ->label('Đội'),
                         TextEntry::make('captain_name')
@@ -55,14 +59,19 @@ class OrderInfolist
                             ->placeholder('—')
                             ->columnSpanFull(),
                     ]),
-                Section::make('Logo')
+                Section::make('Logo & mẫu')
                     ->columnSpan(1)
                     ->schema([
                         ImageEntry::make('logo_path')
-                            ->hiddenLabel()
+                            ->label('Logo đội')
                             ->disk('public')
                             ->imageHeight(160)
                             ->placeholder('Chưa có logo'),
+                        ImageEntry::make('design_path')
+                            ->label('Mẫu đã chốt với khách')
+                            ->disk('public')
+                            ->imageHeight(160)
+                            ->visible(fn (Order $record): bool => filled($record->design_path)),
                     ]),
                 Section::make('Tiền')
                     ->columns(3)
@@ -92,6 +101,7 @@ class OrderInfolist
                     ->schema([
                         TextEntry::make('manage_link')
                             ->label('Quản lý đơn (đội trưởng)')
+                            ->helperText(fn (Order $record): ?string => $record->roster_locked_at === null ? 'Gửi link này cho đội trưởng qua Zalo để nhập danh sách.' : null)
                             ->state(fn (Order $record): string => route('orders.manage', $record->manage_token))
                             ->url(fn (Order $record): string => route('orders.manage', $record->manage_token), shouldOpenInNewTab: true)
                             ->copyable()
