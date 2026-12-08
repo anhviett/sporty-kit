@@ -10,18 +10,22 @@ import FormField from '@/components/ui/FormField.vue'
 import SelectInput from '@/components/ui/SelectInput.vue'
 import TextInput from '@/components/ui/TextInput.vue'
 import Button from '@/components/ui/Button.vue'
+import CopyRosterButton from '@/components/CopyRosterButton.vue'
 import { clearErrorsOnChange } from '@/lib/form'
-import { roster, confirmRoster, printMode as printModeRoute } from '@/routes/orders'
+import { roster, confirmRoster, printMode as printModeRoute, printColor as printColorRoute } from '@/routes/orders'
 import { store as memberStore, update as memberUpdate, destroy as memberDestroy } from '@/routes/orders/members'
 
 // level: 'ok' (ổn), 'info' (đã tự xử lý, cho bạn biết), 'warn' (cần sửa).
 // values: giá trị gốc cho form sửa tại chỗ (RosterMemberController). self: người tự điền qua link chung.
 const props = defineProps({
   token: { type: String, default: 'demo' },
+  team: { type: String, default: '' },
+  code: { type: String, default: '' },
   sizes: { type: Array, default: () => ['S', 'M', 'L', 'XL', '2XL', '3XL'] },
   roles: { type: Object, default: () => ({}) },
   rows: { type: Array, default: () => [] },
   printMode: { type: String, default: 'name_number' }, // App\Enums\PrintMode: in tên thì thiếu tên là lỗi cần sửa
+  printColor: { type: String, default: 'white' }, // App\Enums\PrintColor
 })
 
 // Đổi kiểu in ngay tại đây; server tính lại dòng thiếu tên.
@@ -35,6 +39,28 @@ const changeMode = (value) => {
   modeForm.print_mode = value
   modeForm.submit(printModeRoute(props.token), { preserveScroll: true, only: ['rows', 'printMode'] })
 }
+
+// Đổi màu chữ in cho cả đội.
+const printColors = [
+  { value: 'white', label: 'Trắng', ink: '#ffffff' },
+  { value: 'black', label: 'Đen', ink: '#121212' },
+]
+const colorForm = useForm({ print_color: props.printColor })
+const changeColor = (value) => {
+  if (value === props.printColor || colorForm.processing) return
+  colorForm.print_color = value
+  colorForm.submit(printColorRoute(props.token), { preserveScroll: true, only: ['printColor'] })
+}
+
+// Đoạn chữ để dán vào nhóm chat, lấy theo giá trị đã lưu (không lấy chữ hiển thị như "Chọn", "?").
+const copyRoster = computed(() => ({
+  team: props.team,
+  code: props.code,
+  printMode: props.printMode,
+  printColor: props.printColor,
+  sizes: props.sizes,
+  members: props.rows.map((r) => ({ number: r.values?.number, name: r.values?.print_name, size: r.values?.size })),
+}))
 
 const warnCount = computed(() => props.rows.filter((r) => r.level === 'warn').length)
 const okCount = computed(() => props.rows.length - warnCount.value)
@@ -107,7 +133,7 @@ const confirmTitle = computed(() =>
   warnCount.value ? `Còn ${warnCount.value} dòng chưa đủ thông tin` : `Chốt danh sách ${props.rows.length} người?`,
 )
 const confirmDescription = computed(() => {
-  const mode = `Áo ${props.printMode === 'number_only' ? 'chỉ in số' : 'in tên + số'}, ${props.rows.length} người.`
+  const mode = `Áo ${props.printMode === 'number_only' ? 'chỉ in số' : 'in tên + số'} chữ ${props.printColor === 'black' ? 'đen' : 'trắng'}, ${props.rows.length} người.`
   const after = 'Bạn vẫn sửa lại được cho đến khi shop nhận cọc.'
   return warnCount.value
     ? `${mode} Các dòng viền vàng còn thiếu tên, số hoặc size. Gửi luôn thì shop sẽ liên hệ để bổ sung trước khi in. ${after}`
@@ -145,6 +171,29 @@ const submit = () => form.submit(confirmRoster(props.token))
             @click="changeMode(m.value)"
           >{{ m.label }}</Button>
           <span class="text-[13px] text-ash">{{ printMode === 'number_only' ? 'Tên chỉ để biết áo của ai, xưởng không in.' : 'Mỗi người cần có tên in.' }}</span>
+        </div>
+
+        <div class="stagger mx-5 mt-2 flex flex-wrap items-center gap-2 md:mx-0" style="--i: 1">
+          <span class="text-sm font-semibold text-white">Màu chữ:</span>
+          <Button
+            v-for="c in printColors"
+            :key="c.value"
+            variant="chip"
+            size="sm"
+            class="gap-1.5"
+            :active="printColor === c.value"
+            :disabled="colorForm.processing"
+            :aria-pressed="printColor === c.value"
+            @click="changeColor(c.value)"
+          >
+            <span class="size-3 rounded-full border border-white/40" :style="{ background: c.ink }" />
+            {{ c.label }}
+          </Button>
+        </div>
+
+        <div class="stagger mx-5 mt-3 flex flex-wrap items-center gap-2 md:mx-0" style="--i: 1">
+          <CopyRosterButton :roster="copyRoster" />
+          <span class="text-[13px] text-ash">Dán vào nhóm Zalo/Messenger để cả đội tự soát tên, số, size.</span>
         </div>
 
         <p v-if="form.errors.rows" class="mx-5 mt-3 bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-800 md:mx-0">{{ form.errors.rows }}</p>

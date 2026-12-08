@@ -178,17 +178,17 @@ it('ẩn nút nhập Excel với vai trò không được sửa đơn', function
 });
 
 it('nhập mẫu áo: cập nhật mẫu trùng tên, thêm mẫu mới và bỏ qua dòng lỗi', function () {
-    $existing = Template::factory()->for($this->football)->create(['name' => 'Mẫu 01', 'color' => '#000000', 'is_active' => true]);
+    $existing = Template::factory()->for($this->football)->create(['name' => 'Mẫu 01', 'color_groups' => ['blue'], 'is_active' => true]);
 
     $this->actingAs(adminWithRole(AdminRole::SuperAdmin));
 
     Livewire::test(ListTemplates::class)
         ->callAction('importSpreadsheet', data: [
             'file' => xlsxUpload([
-                ['Môn', 'Tên mẫu', 'Màu chính', 'Nhóm màu', 'Thứ tự', 'Đang bán'],
-                ['Bóng đá', 'Mẫu 01', '#ff0000', 'Đỏ', 5, 'Không'],
-                ['football', 'Mẫu 99', null, null, null, null],
-                ['Bơi lội', 'Mẫu lỗi', null, null, null, null],
+                ['Môn', 'Tên mẫu', 'Nhóm màu', 'Thứ tự', 'Đang bán'],
+                ['Bóng đá', 'Mẫu 01', 'Đỏ, đen', 5, 'Không'],
+                ['football', 'Mẫu 99', null, null, null],
+                ['Bơi lội', 'Mẫu lỗi', null, null, null],
             ]),
         ])
         ->assertHasNoActionErrors();
@@ -197,8 +197,8 @@ it('nhập mẫu áo: cập nhật mẫu trùng tên, thêm mẫu mới và bỏ
         ->getTitle()->toBe('Đã nhập 2 mẫu áo, 1 dòng lỗi')
         ->getBody()->toContain('Thêm mới 1.', 'Cập nhật 1.', 'Dòng 4: không có môn');
 
-    expect($existing->refresh()->only(['color', 'color_group', 'sort_order', 'is_active']))
-        ->toBe(['color' => '#FF0000', 'color_group' => 'do', 'sort_order' => 5, 'is_active' => false])
+    expect($existing->refresh()->only(['color_groups', 'sort_order', 'is_active']))
+        ->toBe(['color_groups' => ['red', 'black'], 'sort_order' => 5, 'is_active' => false])
         ->and(Template::query()->where('name', 'Mẫu 99')->sole()->is_active)->toBeTrue()
         ->and(Template::query()->where('name', 'Mẫu lỗi')->exists())->toBeFalse();
 });

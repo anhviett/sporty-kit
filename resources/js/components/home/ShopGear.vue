@@ -1,5 +1,5 @@
 <script setup>
-// CHƯA DÙNG: phần "Cửa hàng phụ kiện" giữ lại cho giai đoạn sau (đặt sân / bán lẻ), hiện không có trên trang chủ.
+// CHƯA DÙNG: phần "Cửa hàng phụ kiện" giữ lại cho giai đoạn sau (bán lẻ), hiện không có trên trang chủ.
 import { Link } from '@inertiajs/vue3'
 import { ArrowRight, ChevronLeft, ChevronRight, Star } from 'lucide-vue-next'
 import { ref } from 'vue'

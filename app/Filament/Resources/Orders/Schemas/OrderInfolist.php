@@ -34,12 +34,19 @@ class OrderInfolist
                             ->label('Kiểu in')
                             ->badge()
                             ->color(fn (Order $record): string => $record->print_mode->requiresName() ? 'gray' : 'warning'),
+                        TextEntry::make('print_color')
+                            ->label('Màu chữ in')
+                            ->badge(),
                         TextEntry::make('team.name')
                             ->label('Đội'),
                         TextEntry::make('captain_name')
                             ->label('Người đặt'),
                         TextEntry::make('phone')
                             ->label('Điện thoại')
+                            ->copyable()
+                            ->placeholder('—'),
+                        TextEntry::make('email')
+                            ->label('Email')
                             ->copyable()
                             ->placeholder('—'),
                         TextEntry::make('created_at')

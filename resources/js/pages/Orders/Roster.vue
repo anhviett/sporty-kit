@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import AppShell from '@/components/AppShell.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -10,6 +10,7 @@ import FormField from '@/components/ui/FormField.vue'
 import TextArea from '@/components/ui/TextArea.vue'
 import Lightbox from '@/components/ui/Lightbox.vue'
 import { Link } from '@inertiajs/vue3'
+import { Plus, X } from 'lucide-vue-next'
 import { create as orderCreate, parseRoster, review } from '@/routes/orders'
 import { show as fillShow } from '@/routes/fill'
 
@@ -21,12 +22,19 @@ const props = defineProps({
   design: { type: String, default: null }, // ảnh mẫu shop đã chốt với khách ngoài web
   canGoBack: { type: Boolean, default: true }, // false với đơn nhân viên tạo hộ: không có bước đặt hàng để quay lại
   printMode: { type: String, default: 'name_number' }, // App\Enums\PrintMode
+  printColor: { type: String, default: 'white' }, // App\Enums\PrintColor
 })
 
 // Kiểu in: size luôn cần để may; tên chỉ bắt buộc khi in tên.
 const printModes = [
   { value: 'name_number', label: 'In tên + số', hint: 'Cần tên, số áo, size' },
   { value: 'number_only', label: 'Chỉ in số', hint: 'Cần số áo, size' },
+]
+
+// Màu chữ in tên, số cho cả đội.
+const printColors = [
+  { value: 'white', label: 'Chữ trắng', ink: '#ffffff' },
+  { value: 'black', label: 'Chữ đen', ink: '#121212' },
 ]
 
 const viewingDesign = ref(false)
@@ -50,7 +58,7 @@ const tabs = [
   { key: 'sheet', label: 'File Excel' },
 ]
 // raw: bản đã dán lần trước (khi quay lại từ bước soát lại).
-const form = useForm({ raw: props.raw ?? '', sheet: null, media: [], print_mode: props.printMode })
+const form = useForm({ raw: props.raw ?? '', sheet: null, media: [], print_mode: props.printMode, print_color: props.printColor })
 
 // Ảnh chụp màn hình hoặc 1 video quay màn hình: gửi lên server, Gemini đọc (GeminiRosterReader).
 // Giới hạn khớp với ParseRosterRequest; kiểm tra trước ở đây để khỏi tải lên rồi mới báo lỗi.
@@ -78,12 +86,41 @@ const mediaProblem = async (files) => {
   if (videos.length && (await videoDuration(videos[0])) > MAX_VIDEO_SECONDS + 1) return `Video dài quá ${MAX_VIDEO_SECONDS} giây. Cuộn nhanh hơn một chút rồi quay lại.`
   return ''
 }
+// Đã có ảnh mà chọn thêm ảnh thì cộng dồn (chụp nhiều lần vẫn gom được); có video thì thay hẳn.
+// File mới bị lỗi thì giữ nguyên các file đã chọn trước đó.
 const pickMedia = async (event) => {
-  const files = [...(event.target.files ?? [])]
+  const picked = [...(event.target.files ?? [])]
   event.target.value = '' // chọn lại đúng file đó vẫn nhận
+  if (!picked.length) return
+  const append = form.media.length && !form.media.some(isVideo) && !picked.some(isVideo)
+  const files = append ? [...form.media, ...picked] : picked
   mediaError.value = await mediaProblem(files)
-  form.media = mediaError.value ? [] : files
+  if (!mediaError.value) form.media = files
 }
+const removeMedia = (index) => {
+  form.media = form.media.filter((_, i) => i !== index)
+  mediaError.value = ''
+}
+
+// Xem trước file đã chọn: tạo link tạm (object URL) cho mỗi file, thu hồi khi đổi file hoặc rời trang.
+const previews = ref([])
+const revokePreviews = () => previews.value.forEach((p) => URL.revokeObjectURL(p.url))
+watch(
+  () => form.media,
+  (files) => {
+    revokePreviews()
+    previews.value = files.map((file) => ({ url: URL.createObjectURL(file), video: isVideo(file), name: file.name }))
+  },
+)
+onBeforeUnmount(revokePreviews)
+const imagePreviews = computed(() => previews.value.filter((p) => !p.video).map((p) => ({ src: p.url, alt: p.name, caption: p.name })))
+const viewingMedia = ref(false)
+const viewingIndex = ref(0)
+const openPreview = (preview) => {
+  viewingIndex.value = imagePreviews.value.findIndex((image) => image.src === preview.url)
+  viewingMedia.value = true
+}
+const canAddMore = computed(() => form.media.length > 0 && form.media.length < MAX_IMAGES && !form.media.some(isVideo))
 const mediaLabel = computed(() => {
   if (!form.media.length) return 'Chọn ảnh chụp hoặc video quay màn hình'
   if (form.media.length === 1) return form.media[0].name
@@ -113,7 +150,7 @@ const sheetColumns = ['Tên in', 'Số áo', 'Size', 'Chiều cao', 'Cân nặng
 
 // Chỉ gửi dữ liệu của tab đang mở, để bản dán cũ không lấn file vừa chọn.
 // Gửi tới OrderController@parseRoster, server chuyển hướng sang orders.review.
-const send = (data) => form.transform(() => ({ print_mode: form.print_mode, ...data })).submit(parseRoster(props.token), { forceFormData: true })
+const send = (data) => form.transform(() => ({ print_mode: form.print_mode, print_color: form.print_color, ...data })).submit(parseRoster(props.token), { forceFormData: true })
 
 const submit = () => {
   if (tab.value === 'sheet') return send({ sheet: form.sheet })
@@ -166,6 +203,22 @@ const submit = () => {
                 <span class="text-xs font-normal" :class="form.print_mode === m.value ? '' : 'text-muted'">{{ m.hint }}</span>
               </Button>
             </div>
+            <div class="flex gap-2" role="radiogroup" aria-label="Màu chữ in">
+              <Button
+                v-for="c in printColors"
+                :key="c.value"
+                variant="choice"
+                plain
+                role="radio"
+                :aria-checked="form.print_color === c.value"
+                :active="form.print_color === c.value"
+                class="min-h-11 flex-1 gap-2 px-2 text-sm font-bold"
+                @click="form.print_color = c.value"
+              >
+                <span class="size-4 rounded-full border border-ink/30" :style="{ background: c.ink }" />
+                {{ c.label }}
+              </Button>
+            </div>
           </div>
 
           <div class="flex gap-2 px-5 pt-[18px] md:px-0">
@@ -200,6 +253,40 @@ const submit = () => {
               </span>
               <input type="file" accept="image/*,video/*" multiple class="sr-only" :disabled="busy" @change="pickMedia" />
             </label>
+
+            <!-- Xem trước file đã chọn -->
+            <div v-if="previews.length" class="flex flex-col gap-2 border-2 border-ink bg-white p-2.5">
+              <div class="flex items-center justify-between gap-2 text-[13px]">
+                <span class="font-bold">Xem lại trước khi gửi</span>
+                <span class="text-muted">{{ previews[0].video ? 'Video' : `${previews.length}/${MAX_IMAGES} ảnh` }}</span>
+              </div>
+
+              <div v-if="previews[0].video" class="relative">
+                <video :src="previews[0].url" controls playsinline preload="metadata" class="max-h-[420px] w-full bg-ink" />
+                <button type="button" class="press absolute top-1.5 right-1.5 flex size-9 items-center justify-center bg-ink/80 text-white hover:bg-red-600" :disabled="busy" aria-label="Bỏ video này" @click="removeMedia(0)">
+                  <X class="size-5" />
+                </button>
+              </div>
+
+              <div v-else class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                <div v-for="(p, i) in previews" :key="p.url" class="group relative aspect-[3/4] overflow-hidden border border-ink/20 bg-ink/5">
+                  <button type="button" class="size-full cursor-zoom-in" :aria-label="`Xem lớn ảnh ${i + 1}`" @click="openPreview(p)">
+                    <img :src="p.url" :alt="p.name" class="size-full object-cover object-top transition-transform duration-300 group-hover:scale-105" />
+                  </button>
+                  <span class="pointer-events-none absolute bottom-1 left-1 bg-ink/80 px-1.5 text-[11px] font-bold text-white">{{ i + 1 }}</span>
+                  <button type="button" class="press absolute top-1 right-1 flex size-8 items-center justify-center bg-ink/80 text-white hover:bg-red-600" :disabled="busy" :aria-label="`Bỏ ảnh ${i + 1}`" @click="removeMedia(i)">
+                    <X class="size-4" />
+                  </button>
+                </div>
+                <label v-if="canAddMore" class="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-1 border-2 border-dashed border-ink/40 text-[12px] font-bold text-muted hover:border-ink hover:text-ink" :class="{ 'pointer-events-none opacity-60': busy }">
+                  <Plus class="size-5" />
+                  Thêm ảnh
+                  <input type="file" accept="image/*" multiple class="sr-only" :disabled="busy" @change="pickMedia" />
+                </label>
+              </div>
+
+              <p class="text-[12px] leading-snug text-muted">Kiểm tra ảnh rõ chữ, đủ hết danh sách. Bấm ảnh để xem lớn, bấm ✕ để bỏ.</p>
+            </div>
 
             <div v-if="busy" class="flex flex-col gap-1.5" role="status" aria-live="polite">
               <div class="text-sm font-semibold text-white">{{ busyLabel }}</div>
@@ -281,6 +368,7 @@ const submit = () => {
         </Button>
       </StickyBar>
     </form>
+    <Lightbox v-if="imagePreviews.length" v-model:open="viewingMedia" v-model:index="viewingIndex" :images="imagePreviews" />
     <Lightbox v-if="design" v-model:open="viewingDesign" :images="[{ src: design, alt: 'Mẫu áo đã chốt với shop', caption: 'Mẫu áo đã chốt với shop' }]" />
   </AppShell>
 </template>

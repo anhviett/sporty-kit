@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\FillMemberRequest;
 use App\Models\Order;
 use App\Models\OrderMember;
+use App\Models\Template;
 use App\Services\RosterChecker;
 use App\Services\SizeSuggester;
 use Illuminate\Http\RedirectResponse;
@@ -75,7 +76,7 @@ class RosterFillController extends Controller
             'locked' => $order->roster_locked_at !== null,
             'saved' => (bool) session('saved'),
             'jersey' => [
-                'color' => $template !== null ? $template->color : '#97FB57',
+                'color' => $template?->displayColor() ?? Template::FALLBACK_COLOR,
                 'kind' => $sport->setting('sleeveless') ? 'basketball' : 'shirt',
                 'template' => $template?->name,
             ],

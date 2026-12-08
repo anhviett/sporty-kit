@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ColorGroup;
 use App\Models\Sport;
 use App\Models\Template;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -21,8 +22,7 @@ class TemplateFactory extends Factory
         return [
             'sport_id' => Sport::factory(),
             'name' => 'Mẫu '.fake()->numerify('##').' · '.fake()->randomElement(['Sọc dọc', 'Trơn viền', 'Chéo vai']),
-            'color' => fake()->randomElement(['#97FB57', '#60A5FA', '#F87171', '#FBBF24']),
-            'color_group' => fake()->randomElement(['do', 'xanh', 'vang']),
+            'color_groups' => [fake()->randomElement(ColorGroup::cases())->value],
             'is_active' => true,
             'sort_order' => 0,
         ];

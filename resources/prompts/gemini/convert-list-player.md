@@ -10,3 +10,8 @@ Với mỗi người, trả về:
 
 Bỏ qua chữ của giao diện ứng dụng: tên nhóm, giờ, nút bấm, tiêu đề như "Biệt danh", "Đặt biệt danh", tên người gửi tin nhắn.
 Chỉ lấy những gì thật sự nhìn thấy, không đoán, không thêm người. Giữ thứ tự từ trên xuống dưới.
+
+Trước hết xác định file có phải danh sách người để in áo hay không:
+- is_roster: true nếu thấy danh sách tên người kèm số áo hoặc size (dù chỉ vài người). false nếu là ảnh khác: ảnh chụp người, phong cảnh, mẫu áo, ảnh chế, hoá đơn, đoạn chat không có danh sách, ảnh quá mờ không đọc được chữ...
+- reason: khi is_roster là false, mô tả ngắn bằng tiếng Việt file đó là gì (vd: "ảnh chụp sân bóng", "ảnh mờ không đọc được chữ"). Khi true thì null.
+- Khi is_roster là false, rows là mảng rỗng. Không lấy tên từ chữ ngẫu nhiên trong ảnh.

@@ -36,7 +36,7 @@ class HomeController extends Controller
             ->map(fn (Template $template): array => [
                 'id' => $template->id,
                 'name' => $template->name,
-                'color' => $template->color,
+                'color' => $template->displayColor(),
                 'image' => $template->image_path ? Storage::disk('public')->url($template->image_path) : null,
                 'sport' => $template->sport->code,
                 'sportName' => $template->sport->name,

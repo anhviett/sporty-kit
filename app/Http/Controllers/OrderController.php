@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
+use App\Enums\PrintColor;
 use App\Enums\PrintMode;
 use App\Http\Requests\ParseRosterRequest;
 use App\Http\Requests\StoreOrderRequest;
@@ -12,6 +13,7 @@ use App\Models\Order;
 use App\Models\OrderMember;
 use App\Models\Template;
 use App\Services\GeminiRosterReader;
+use App\Services\NotARosterException;
 use App\Services\PriceCalculator;
 use App\Services\RosterChecker;
 use App\Services\RosterParser;
@@ -25,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -66,7 +69,7 @@ class OrderController extends Controller
             $selection = [
                 'id' => $template->id,
                 'name' => $template->name,
-                'color' => $template->color,
+                'color' => $template->displayColor(),
                 'detail' => ($bundles[$bundle] ?? '').' · '.$quantity.' bộ · tạm tính '.$estimate,
                 'bundle' => $bundle,
                 'fabricId' => $fabric?->id,
@@ -104,6 +107,7 @@ class OrderController extends Controller
                 'status' => OrderStatus::Draft,
                 'captain_name' => $customer->name,
                 'phone' => $customer->phone,
+                'email' => $request->string('email')->trim()->toString() ?: null,
                 'logo_path' => $logoPath,
                 'due_date' => $request->date('due_date'),
                 'qty' => $request->integer('quantity'),
@@ -138,6 +142,7 @@ class OrderController extends Controller
             'design' => $order->design_path ? Storage::disk('public')->url($order->design_path) : null,
             // Đơn đặt trên web (dòng áo chính gắn mẫu web) mới quay lại được bước chọn mẫu; đơn nhân viên tạo hộ thì không.
             'printMode' => $order->print_mode->value,
+            'printColor' => $order->print_color->value,
             'canGoBack' => $order->items()->where('kind', 'main')->whereNotNull('template_id')->exists(),
             'fillToken' => $order->fill_token,
             'raw' => $order->imports()->where('source', 'paste')->latest('id')->value('raw_text'),
@@ -156,6 +161,10 @@ class OrderController extends Controller
 
         if ($request->filled('print_mode')) {
             $order->update(['print_mode' => $request->enum('print_mode', PrintMode::class)]);
+        }
+
+        if ($request->filled('print_color')) {
+            $order->update(['print_color' => $request->enum('print_color', PrintColor::class)]);
         }
 
         if ($request->hasFile('sheet')) {
@@ -203,6 +212,10 @@ class OrderController extends Controller
 
         try {
             $rows = $parser->parseRows($reader->read($files, $order->sport), $order->sport);
+        } catch (NotARosterException $exception) {
+            throw ValidationException::withMessages([
+                'media' => 'Ảnh/video này không giống danh sách đội'.($exception->reason !== '' ? ' ('.Str::lcfirst(rtrim($exception->reason, '.')).')' : '').'. Chọn ảnh chụp danh sách biệt danh, tin nhắn hoặc bảng có tên, số áo, size.',
+            ]);
         } catch (ConnectionException|RequestException|UnexpectedValueException $exception) {
             report($exception);
 
@@ -211,6 +224,11 @@ class OrderController extends Controller
 
         if ($rows === []) {
             throw ValidationException::withMessages(['media' => 'Không thấy ai trong ảnh/video. Quay rõ phần danh sách hơn, hoặc dán chữ.']);
+        }
+
+        // Chữ đọc được mà không dòng nào có số áo hay size: gần như chắc là ảnh khác, không phải danh sách đội.
+        if (collect($rows)->every(fn (array $row): bool => $row['number'] === null && $row['size'] === null)) {
+            throw ValidationException::withMessages(['media' => 'Đọc được chữ nhưng không thấy số áo hay size nào. Kiểm tra lại đúng ảnh danh sách đội chưa, hoặc dán chữ.']);
         }
 
         $hasVideo = collect($files)->contains(fn (UploadedFile $file): bool => str_starts_with((string) $file->getMimeType(), 'video/'));
@@ -243,6 +261,22 @@ class OrderController extends Controller
     }
 
     /**
+     * Đổi màu chữ in ở bước soát lại.
+     */
+    public function updatePrintColor(Request $request, Order $order): RedirectResponse
+    {
+        if ($order->roster_locked_at) {
+            return to_route('orders.manage', $order->manage_token);
+        }
+
+        $request->validate(['print_color' => ['required', Rule::enum(PrintColor::class)]]);
+
+        $order->update(['print_color' => $request->enum('print_color', PrintColor::class)]);
+
+        return back();
+    }
+
+    /**
      * Bước 3: soát lại danh sách đã tách.
      */
     public function review(Order $order): Response|RedirectResponse
@@ -255,7 +289,10 @@ class OrderController extends Controller
 
         return Inertia::render('Orders/Review', [
             'token' => $order->manage_token,
+            'team' => $order->team->name,
+            'code' => $order->display_code,
             'printMode' => $order->print_mode->value,
+            'printColor' => $order->print_color->value,
             'sizes' => array_values($order->sport->setting('sizes', [])),
             'roles' => $roles === [] ? (object) [] : $roles,
             'rows' => $order->members()->orderBy('id')->get()->map(fn (OrderMember $member): array => [
@@ -377,7 +414,7 @@ class OrderController extends Controller
             return to_route('orders.roster', $order->manage_token);
         }
 
-        $order->load('team');
+        $order->load(['team', 'sport']);
         $paid = $order->paidAmount();
         $cancelled = $order->status === OrderStatus::Cancelled;
         $deposited = $order->isDeposited();
@@ -403,11 +440,31 @@ class OrderController extends Controller
                 'content' => $order->code,
                 'qr' => $cancelled || $amountDue === 0 ? null : $vietQr->imageUrl($amountDue, (string) $order->code),
                 'design' => $order->design_path ? Storage::disk('public')->url($order->design_path) : null,
+                'printMode' => $order->print_mode->value,
+                'printColor' => $order->print_color->value,
+                'sizes' => array_values($order->sport->setting('sizes', [])),
+                'email' => $order->email,
             ],
+            'manageToken' => $order->manage_token,
             'members' => $this->memberRows($order),
             // Có giá trị khi còn được mở lại danh sách để sửa (chưa trả đồng nào).
             'editToken' => $order->canReopenRoster() ? $order->manage_token : null,
         ]);
+    }
+
+    /**
+     * Đội trưởng thêm, đổi hoặc xoá email nhận thông báo trạng thái đơn.
+     */
+    public function updateEmail(Request $request, Order $order): RedirectResponse
+    {
+        $validated = $request->validate(
+            ['email' => ['nullable', 'email', 'max:255']],
+            ['email.email' => 'Email chưa đúng, ví dụ ten@gmail.com.'],
+        );
+
+        $order->update(['email' => filled($validated['email'] ?? null) ? trim($validated['email']) : null]);
+
+        return back();
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Orders\Schemas;
 
 use App\Enums\OrderStatus;
+use App\Enums\PrintColor;
 use App\Enums\PrintMode;
 use App\Models\Customer;
 use App\Models\Team;
@@ -12,6 +13,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -84,6 +86,11 @@ class OrderForm
                             ->label('Điện thoại')
                             ->tel()
                             ->maxLength(20),
+                        TextInput::make('email')
+                            ->label('Email đội trưởng')
+                            ->email()
+                            ->maxLength(255)
+                            ->helperText('Có email thì đội trưởng nhận thông báo khi đơn đổi trạng thái.'),
                         // Sau khi tạo, đổi trạng thái bằng nút "Đổi trạng thái" để có mốc tiến độ cho khách.
                         Select::make('status')
                             ->label('Trạng thái')
@@ -96,6 +103,12 @@ class OrderForm
                             ->options(PrintMode::class)
                             ->default(PrintMode::NameNumber)
                             ->helperText('Size luôn cần để may; tên chỉ bắt buộc khi in tên.')
+                            ->required(),
+                        ToggleButtons::make('print_color')
+                            ->label('Màu chữ in')
+                            ->options(PrintColor::class)
+                            ->default(PrintColor::White)
+                            ->grouped()
                             ->required(),
                         DatePicker::make('due_date')
                             ->label('Hẹn giao'),

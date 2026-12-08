@@ -10,6 +10,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 
@@ -27,7 +28,7 @@ class ChangeOrderStatusAction
             ->color('primary')
             ->authorize('changeStatus')
             ->modalHeading(fn (Order $record): string => 'Cập nhật đơn '.$record->code)
-            ->fillForm(fn (Order $record): array => ['status' => $record->status, 'is_public' => true])
+            ->fillForm(fn (Order $record): array => ['status' => $record->status, 'is_public' => true, 'notify_captain' => true])
             ->schema([
                 Select::make('status')
                     ->label('Trạng thái mới')
@@ -44,7 +45,12 @@ class ChangeOrderStatusAction
                     ->directory('order-events')
                     ->maxSize(8192),
                 Toggle::make('is_public')
-                    ->label('Hiện cho khách trên trang theo dõi'),
+                    ->label('Hiện cho khách trên trang theo dõi')
+                    ->live(),
+                Toggle::make('notify_captain')
+                    ->label(fn (Order $record): string => 'Gửi email cho đội trưởng ('.$record->email.')')
+                    ->helperText('Email kèm ghi chú ở trên và link xem tiến độ.')
+                    ->visible(fn (Order $record, Get $get): bool => filled($record->email) && (bool) $get('is_public')),
             ])
             ->action(function (Order $record, array $data): void {
                 $status = $data['status'] instanceof OrderStatus ? $data['status'] : OrderStatus::from($data['status']);
@@ -66,8 +72,15 @@ class ChangeOrderStatusAction
                     ]);
                 });
 
+                $emailed = filled($record->email) && ($data['is_public'] ?? true) && ($data['notify_captain'] ?? false);
+
+                if ($emailed) {
+                    $record->notifyCaptain($data['note'] ?? null);
+                }
+
                 Notification::make()
                     ->title('Đã chuyển sang "'.$status->label().'"')
+                    ->body($emailed ? 'Đã gửi email cho đội trưởng.' : null)
                     ->success()
                     ->send();
             });

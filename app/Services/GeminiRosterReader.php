@@ -43,6 +43,7 @@ class GeminiRosterReader
      *
      * @throws ConnectionException
      * @throws RequestException
+     * @throws NotARosterException khi file không phải danh sách đội
      * @throws UnexpectedValueException khi Gemini không trả được danh sách hợp lệ
      */
     public function read(array $files, Sport $sport): array
@@ -90,6 +91,10 @@ class GeminiRosterReader
 
         if (! is_array($decoded) || ! is_array($decoded['rows'] ?? null)) {
             throw new UnexpectedValueException('Gemini không trả về danh sách: '.$response->json('candidates.0.finishReason', 'không rõ lý do'));
+        }
+
+        if (($decoded['is_roster'] ?? true) === false) {
+            throw new NotARosterException(is_string($decoded['reason'] ?? null) ? trim($decoded['reason']) : '');
         }
 
         return array_values(array_filter($decoded['rows'], 'is_array'));
@@ -183,6 +188,8 @@ class GeminiRosterReader
         return [
             'type' => 'OBJECT',
             'properties' => [
+                'is_roster' => ['type' => 'BOOLEAN'],
+                'reason' => $nullableString,
                 'rows' => [
                     'type' => 'ARRAY',
                     'items' => [
@@ -198,7 +205,8 @@ class GeminiRosterReader
                     ],
                 ],
             ],
-            'required' => ['rows'],
+            'required' => ['is_roster', 'reason', 'rows'],
+            'propertyOrdering' => ['is_roster', 'reason', 'rows'],
         ];
     }
 

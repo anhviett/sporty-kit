@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\PrintColor;
 use App\Enums\PrintMode;
 use App\Services\SpreadsheetReader;
 use Closure;
@@ -46,6 +47,7 @@ class ParseRosterRequest extends FormRequest
             'media.*' => ['file', 'mimetypes:'.implode(',', [...self::IMAGE_TYPES, ...self::VIDEO_TYPES]), 'max:'.self::MAX_FILE_KB],
             'source' => ['nullable', 'in:paste'],
             'print_mode' => ['nullable', Rule::enum(PrintMode::class)],
+            'print_color' => ['nullable', Rule::enum(PrintColor::class)],
         ];
     }
 

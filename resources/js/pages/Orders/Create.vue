@@ -10,7 +10,8 @@ import FormField from '@/components/ui/FormField.vue'
 import TextInput from '@/components/ui/TextInput.vue'
 import Button from '@/components/ui/Button.vue'
 import { clearErrorsOnChange, pattern, required, validate } from '@/lib/form'
-import { Phone, Shield, User } from 'lucide-vue-next'
+import { Mail, Phone, Shield, User } from 'lucide-vue-next'
+import { design } from '@/routes'
 import { show as templateShow } from '@/routes/templates'
 import { store } from '@/routes/orders'
 import { index as templatesIndex } from '@/routes/templates'
@@ -40,6 +41,7 @@ const form = useForm({
   team: '',
   captain: '',
   phone: '',
+  email: '',
   due_date: '',
   logo: null,
 })
@@ -51,6 +53,7 @@ const rules = {
   team: [required('Nhập tên đội.')],
   captain: [required('Nhập tên đội trưởng.')],
   phone: [required('Nhập số điện thoại để shop liên hệ qua Zalo.'), pattern(/^(0|\+84)[0-9 .]{8,12}$/, 'Số điện thoại chưa đúng, ví dụ 0901 234 567.')],
+  email: [pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Email chưa đúng, ví dụ ten@gmail.com.')],
 }
 
 // Gửi tới OrderController@store, server chuyển hướng sang orders.roster.
@@ -95,11 +98,14 @@ const submit = () => {
           <FormField dark label="Số điện thoại (có Zalo)" :error="form.errors.phone" data-field="phone" class="stagger" style="--i: 3">
             <TextInput v-model="form.phone" :icon="Phone" type="tel" inputmode="tel" placeholder="09xx xxx xxx" clearable autocomplete="tel" />
           </FormField>
-          <FormField dark label="Cần nhận áo trước ngày" optional :error="form.errors.due_date" data-field="due_date" class="stagger" style="--i: 4">
+          <FormField dark label="Email nhận thông báo" optional hint="Shop gửi email mỗi khi đơn đổi trạng thái: đã cọc, đang may, đang giao…" :error="form.errors.email" data-field="email" class="stagger" style="--i: 4">
+            <TextInput v-model="form.email" :icon="Mail" type="email" inputmode="email" placeholder="ten@gmail.com" maxlength="255" clearable autocomplete="email" />
+          </FormField>
+          <FormField dark label="Cần nhận áo trước ngày" optional :error="form.errors.due_date" data-field="due_date" class="stagger" style="--i: 5">
             <DatePicker v-model="form.due_date" min="today" placeholder="Chọn ngày" :shortcuts="[{ label: '2 tuần nữa', days: 14 }, { label: '1 tháng nữa', days: 30 }]" />
           </FormField>
 
-          <label class="stagger flex cursor-pointer items-center gap-3 border-2 border-dashed border-ink bg-white p-3.5 hover:border-solid hover:bg-lime/20 md:col-span-2 md:p-5" style="--i: 5">
+          <label class="stagger flex cursor-pointer items-center gap-3 border-2 border-dashed border-ink bg-white p-3.5 hover:border-solid hover:bg-lime/20 md:col-span-2 md:p-5" style="--i: 6">
             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#121212" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
             </svg>
@@ -110,6 +116,10 @@ const submit = () => {
             <input type="file" accept="image/*,.svg,.pdf,.ai" class="sr-only" @change="form.logo = $event.target.files[0] ?? null" />
           </label>
           <p v-if="form.errors.logo" class="-mt-2 text-sm font-semibold text-red-400 md:col-span-2">{{ form.errors.logo }}</p>
+          <p class="-mt-2 text-[13px] text-ash md:col-span-2">
+            Muốn tự chỉnh áo trước khi đặt?
+            <Link :href="design.url()" class="font-bold text-lime underline">Tự thiết kế áo →</Link>
+          </p>
         </div>
       </div>
 

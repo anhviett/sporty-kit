@@ -4,7 +4,9 @@ import { ArrowRight } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import JerseyIcon from '@/components/JerseyIcon.vue'
 import SectionHeading from '@/components/home/SectionHeading.vue'
+import { swatch } from '@/lib/colors'
 import Button from '@/components/ui/Button.vue'
+import { design } from '@/routes'
 import { index as templatesIndex, show as templateShow } from '@/routes/templates'
 
 /**
@@ -74,19 +76,25 @@ const money = (v) => (v == null ? 'Báo giá theo gói' : 'từ ' + new Intl.Num
           <h3 class="sport-title truncate text-lg text-white md:text-xl">{{ t.name }}</h3>
           <div class="flex items-center justify-between gap-2">
             <p class="text-xs font-semibold text-lime md:text-sm">{{ money(t.price) }}</p>
-            <span class="size-3.5 flex-none rounded-full ring-1 ring-white/20" :style="{ backgroundColor: t.color }" :title="'Màu ' + t.color" />
+            <span class="size-3.5 flex-none rounded-full ring-1 ring-white/20" :style="{ backgroundColor: swatch(t.color) }" />
           </div>
         </div>
       </Link>
     </TransitionGroup>
     <p v-else class="border border-rim bg-panel p-6 text-center text-sm text-ash">Chưa có mẫu cho môn này.</p>
 
-    <Link
-      :href="templatesIndex.url({ query: filter === 'all' ? {} : { mon: filter } })"
-      class="group press flex h-12 items-center gap-2 self-center border border-white/25 px-7 text-sm font-bold tracking-wider text-white uppercase hover:border-lime hover:text-lime"
-    >
-      Xem tất cả mẫu
-      <ArrowRight class="size-4 transition-transform duration-200 group-hover:translate-x-1" />
-    </Link>
+    <div class="flex flex-col items-center gap-3">
+      <Link
+        :href="templatesIndex.url({ query: filter === 'all' ? {} : { mon: filter } })"
+        class="group press flex h-12 items-center gap-2 border border-white/25 px-7 text-sm font-bold tracking-wider text-white uppercase hover:border-lime hover:text-lime"
+      >
+        Xem tất cả mẫu
+        <ArrowRight class="size-4 transition-transform duration-200 group-hover:translate-x-1" />
+      </Link>
+      <p class="text-sm text-ash">
+        Không ưng mẫu nào?
+        <Link :href="design.url()" class="font-bold text-lime underline">Tải ảnh áo lên và tự thiết kế</Link>
+      </p>
+    </div>
   </section>
 </template>

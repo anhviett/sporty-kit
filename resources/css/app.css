@@ -20,7 +20,7 @@
   --color-panel: #151515;  /* thẻ, ô nhập trên nền tối */
   --color-rim: #2a2a2a;    /* viền trên nền tối */
 
-  /* Bảng màu sáng cũ: chỉ còn các component CHƯA DÙNG (QuickBooking, FeaturedVenues, ShopGear) dùng. */
+  /* Bảng màu sáng cũ: chỉ còn component CHƯA DÙNG ShopGear dùng. */
   --color-primary: #22c55e;       /* CTA, nút chính */
   --color-primary-hover: #16a34a; /* hover CTA */
   --color-primary-dark: #15803d;  /* trạng thái active, nhấn mạnh trên nền sáng */
@@ -270,6 +270,16 @@
 .slide-leave-to {
   opacity: 0;
   transform: translateX(-32px);
+}
+
+/* Vue <Transition name="fade"> cho ảnh lớn khi đổi ảnh xem trước (trang chi tiết mẫu). */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s var(--ease-out-expo);
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 
 /* Vue <Transition name="drop"> cho menu mobile / dropdown. */

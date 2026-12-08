@@ -1,20 +1,25 @@
 <script setup>
-import { ref } from 'vue'
-import { useForm, usePoll } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
+import { Link, useForm, usePoll } from '@inertiajs/vue3'
 import AppShell from '@/components/AppShell.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StickyBar from '@/components/StickyBar.vue'
 import Button from '@/components/ui/Button.vue'
 import Lightbox from '@/components/ui/Lightbox.vue'
+import FormField from '@/components/ui/FormField.vue'
+import TextInput from '@/components/ui/TextInput.vue'
+import CopyRosterButton from '@/components/CopyRosterButton.vue'
 import { home } from '@/routes'
-import { reopenRoster, track } from '@/routes/orders'
+import { email as emailRoute, lookup, reopenRoster, track } from '@/routes/orders'
+import { clearErrorsOnChange, pattern, validate } from '@/lib/form'
+import { Mail } from 'lucide-vue-next'
 
 // Trang riêng của đội trưởng (link /q/{manage_token}). token ở đây là track_token để tạo link theo dõi.
 const props = defineProps({
   token: { type: String, default: 'demo' },
   order: {
     type: Object,
-    default: () => ({ team: 'FC [tên đội]', code: '#0001', deposit: null, total: null, paid: 0, balance: null, deposited: false, cancelled: false, bank: '[Ngân hàng]', account: '[Số tài khoản]', content: 'COC 0001', qr: null, design: null }),
+    default: () => ({ team: 'FC [tên đội]', code: '#0001', deposit: null, total: null, paid: 0, balance: null, deposited: false, cancelled: false, bank: '[Ngân hàng]', account: '[Số tài khoản]', content: 'COC 0001', qr: null, design: null, printMode: 'name_number', printColor: 'white', sizes: [], email: null }),
   },
   members: {
     type: Array,
@@ -27,7 +32,25 @@ const props = defineProps({
   zaloUrl: { type: String, default: '#' },
   // manage_token khi còn sửa được danh sách (đã chốt, shop chưa nhận tiền); null thì danh sách đã khóa.
   editToken: { type: String, default: null },
+  // manage_token để lưu email nhận thông báo.
+  manageToken: { type: String, default: 'demo' },
 })
+
+// Email nhận thông báo khi đơn đổi trạng thái. Để trống rồi lưu là thôi nhận.
+const emailForm = useForm({ email: props.order.email ?? '' })
+clearErrorsOnChange(emailForm)
+const emailSaved = ref(false)
+const saveEmail = () => {
+  if (!validate(emailForm, { email: [pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Email chưa đúng, ví dụ ten@gmail.com.')] })) return
+  emailForm.submit(emailRoute(props.manageToken), {
+    preserveScroll: true,
+    onSuccess: () => {
+      emailForm.defaults()
+      emailSaved.value = true
+      setTimeout(() => (emailSaved.value = false), 2500)
+    },
+  })
+}
 
 // Mở lại danh sách rồi quay về trang soát lại để sửa.
 const reopen = useForm({})
@@ -38,6 +61,15 @@ const settled = () => props.order.cancelled || (props.order.deposited && !(props
 const { stop: stopPoll } = usePoll(30000, { only: ['order'], onSuccess: () => { if (settled()) stopPoll() } }, { background: 'pause', mode: 'rest', autoStart: !settled() })
 
 const viewingDesign = ref(false)
+
+const copyRoster = computed(() => ({
+  team: props.order.team,
+  code: props.order.code,
+  printMode: props.order.printMode,
+  printColor: props.order.printColor,
+  sizes: props.order.sizes ?? [],
+  members: props.members.map((m) => ({ number: m.num, name: m.name, size: m.size })),
+}))
 
 const money = (v) => (v == null ? '[số tiền]' : new Intl.NumberFormat('vi-VN').format(v) + 'đ')
 
@@ -134,15 +166,32 @@ const copy = async (l) => {
           </div>
         </section>
 
-        <div class="stagger mx-5 mt-5 bg-lime p-4 text-sm leading-normal md:mx-0" style="--i: 3">
+        <!-- Email nhận thông báo -->
+        <form class="stagger flex flex-col gap-3 px-5 pt-5 md:px-0" style="--i: 3" novalidate @submit.prevent="saveEmail">
+          <h2 class="sport-title text-2xl text-white">Nhận thông báo qua email</h2>
+          <FormField dark :error="emailForm.errors.email" data-field="email" :hint="order.email ? 'Shop gửi email mỗi khi đơn đổi trạng thái. Xoá trống rồi lưu để thôi nhận.' : 'Để lại email, shop báo bạn mỗi khi đơn đã cọc, đang may, đang giao…'">
+            <TextInput v-model="emailForm.email" :icon="Mail" type="email" inputmode="email" placeholder="ten@gmail.com" maxlength="255" clearable autocomplete="email" aria-label="Email nhận thông báo" />
+          </FormField>
+          <Button type="submit" :variant="emailSaved ? 'lime' : 'ink'" :loading="emailForm.processing" :disabled="!emailForm.isDirty && !emailSaved">
+            <Transition name="swap" mode="out-in">
+              <span :key="emailSaved ? 'done' : 'idle'" class="inline-block">{{ emailSaved ? '✓ Đã lưu' : 'Lưu email' }}</span>
+            </Transition>
+          </Button>
+        </form>
+
+        <div class="stagger mx-5 mt-5 bg-lime p-4 text-sm leading-normal md:mx-0" style="--i: 4">
           <span class="sport-title text-lg">Chỉ dành cho bạn.</span> Đừng gửi link này vào nhóm. Cả đội dùng link theo dõi ở trên.
+          Lưu link trang này lại. Lỡ mất thì vào <Link :href="lookup.url()" class="font-bold underline">Tìm lại đơn</Link> với số điện thoại lúc đặt và mã đơn <span class="font-bold">{{ order.content }}</span>.
         </div>
       </div>
 
       <!-- Cột phải: danh sách -->
       <section class="flex flex-col gap-2 px-5 pt-5 pb-5 md:px-0 md:pt-0">
         <div class="flex items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="sport-title text-2xl text-white">Danh sách ({{ members.length }} người)</h2>
+          <CopyRosterButton :roster="copyRoster" />
+        </div>
           <Button v-if="editToken" variant="chip" size="sm" :loading="reopen.processing" @click="editRoster">Sửa danh sách</Button>
         </div>
         <p v-if="editToken" class="text-[13px] text-ash">Còn sửa được đến khi shop nhận tiền cọc.</p>
