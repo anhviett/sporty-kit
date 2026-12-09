@@ -43,6 +43,11 @@ class HandleInertiaRequests extends Middleware
             'zaloUrl' => config('shop.zalo_phone')
                 ? 'https://zalo.me/'.preg_replace('/\D/', '', config('shop.zalo_phone'))
                 : '#',
+            'socials' => collect(config('shop.socials', []))
+                ->filter()
+                ->map(fn (string $url, string $label): array => ['label' => $label, 'href' => $url])
+                ->values()
+                ->all(),
             'auth' => [
                 'user' => $request->user(),
             ],

@@ -18,11 +18,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Mạng xã hội
+    |--------------------------------------------------------------------------
+    |
+    | Link trang của shop, hiện ở chân trang. Để trống mạng nào thì nút đó
+    | bị ẩn; trống hết thì ẩn luôn cột "Theo dõi".
+    |
+    */
+
+    'socials' => [
+        'Facebook' => env('SHOP_FACEBOOK_URL'),
+        'Instagram' => env('SHOP_INSTAGRAM_URL'),
+        'TikTok' => env('SHOP_TIKTOK_URL'),
+        'YouTube' => env('SHOP_YOUTUBE_URL'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Đặt cọc
     |--------------------------------------------------------------------------
     |
     | Tỉ lệ cọc khi chốt danh sách và tài khoản nhận cọc (hiện ở trang
     | quản lý đơn của đội trưởng). Nội dung chuyển khoản là mã đơn.
+    |
+    | "bin" là mã ngân hàng theo chuẩn VietQR (vd. 970436 hoặc "vcb" cho
+    | Vietcombank), cần cùng số tài khoản để hiện mã QR chuyển khoản.
+    | "holder" là tên chủ tài khoản, in dưới mã QR.
     |
     */
 
@@ -30,7 +51,9 @@ return [
 
     'bank' => [
         'name' => env('SHOP_BANK_NAME'),
+        'bin' => env('SHOP_BANK_BIN'),
         'account' => env('SHOP_BANK_ACCOUNT'),
+        'holder' => env('SHOP_BANK_HOLDER'),
     ],
 
     /*

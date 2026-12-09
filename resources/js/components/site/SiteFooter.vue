@@ -3,7 +3,10 @@ import { Link, usePage } from '@inertiajs/vue3'
 import { ref } from 'vue'
 import { ArrowRight, CircleCheck } from 'lucide-vue-next'
 import SiteLogo from '@/components/site/SiteLogo.vue'
+import Button from '@/components/ui/Button.vue'
 import { home } from '@/routes'
+import { lookup } from '@/routes/orders'
+import { show as policyShow } from '@/routes/policies'
 import { index as templatesIndex } from '@/routes/templates'
 
 const page = usePage()
@@ -16,31 +19,24 @@ const columns = [
     links: [
       { label: 'Trang chủ', href: home.url() },
       { label: 'Mẫu áo', href: templatesIndex.url() },
-      { label: 'Sân bóng (sắp có)', href: '' },
-      { label: 'Trận đấu (sắp có)', href: '' },
       { label: 'Giới thiệu', href: '#gioi-thieu' },
     ],
   },
   {
     title: 'Hỗ trợ',
-    // TODO: tạo các trang chính sách.
     links: [
-      { label: 'Trung tâm trợ giúp', href: page.props.zaloUrl },
       { label: 'Hướng dẫn đặt áo', href: `${home.url()}#cach-dat` },
-      { label: 'Chính sách đổi trả', href: '' },
-      { label: 'Liên hệ', href: page.props.zaloUrl },
+      { label: 'Tìm lại đơn', href: lookup.url() },
+      { label: 'Giao hàng và thanh toán', href: policyShow.url('shipping') },
+      { label: 'Chính sách đổi trả', href: policyShow.url('returns') },
+      { label: 'Liên hệ qua Zalo', href: page.props.zaloUrl },
     ],
   },
 ]
 
-// TODO: điền link mạng xã hội thật vào config/shop.php rồi chia sẻ qua HandleInertiaRequests.
-// Lucide không có logo thương hiệu nên tạm hiện chữ. Muốn có logo thì dùng Font Awesome Brands hoặc simple-icons.
-const socials = [
-  { label: 'Facebook', href: '#' },
-  { label: 'Instagram', href: '#' },
-  { label: 'YouTube', href: '#' },
-  { label: 'TikTok', href: '#' },
-]
+// Link mạng xã hội lấy từ config/shop.php (SHOP_FACEBOOK_URL…); mạng nào chưa điền thì không hiện.
+// Lucide không có logo thương hiệu nên hiện chữ.
+const socials = page.props.socials ?? []
 
 // Bản tin: chưa có backend lưu email, tạm chỉ báo đã nhận.
 // TODO: route POST /ban-tin + bảng subscribers.
@@ -54,7 +50,7 @@ const subscribe = () => {
 
 <template>
   <footer id="gioi-thieu" class="border-t border-rim bg-black text-white">
-    <div class="page-wrap grid gap-10 py-12 sm:grid-cols-2 md:py-16 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1.6fr] lg:gap-8">
+    <div class="page-wrap grid gap-10 py-12 sm:grid-cols-2 md:py-16 lg:gap-8" :class="socials.length ? 'lg:grid-cols-[1.3fr_1fr_1fr_1fr_1.6fr]' : 'lg:grid-cols-[1.3fr_1fr_1fr_1.6fr]'">
       <div class="flex flex-col gap-3">
         <SiteLogo />
         <p class="max-w-xs text-sm leading-relaxed text-ash">Áo đội in tên, số. Giá công khai, giao đúng hẹn.</p>
@@ -72,13 +68,15 @@ const subscribe = () => {
         </ul>
       </nav>
 
-      <div class="flex flex-col gap-3">
+      <div v-if="socials.length" class="flex flex-col gap-3">
         <h3 class="text-xs font-bold tracking-[0.2em] text-lime uppercase">Theo dõi</h3>
         <div class="flex flex-wrap gap-2">
           <a
             v-for="s in socials"
             :key="s.label"
             :href="s.href"
+            target="_blank"
+            rel="noopener"
             class="press border border-rim px-3 py-1.5 text-xs font-semibold text-white/80 hover:border-lime hover:bg-lime hover:text-ink"
           >
             {{ s.label }}
@@ -99,9 +97,9 @@ const subscribe = () => {
             placeholder="Email của bạn"
             class="min-w-0 flex-1 px-3.5 py-2.5 bg-transparent text-sm text-white outline-none placeholder:text-white/35 focus:transform-none focus:shadow-none"
           />
-          <button type="submit" class="press flex w-12 items-center justify-center bg-lime text-ink hover:bg-white" aria-label="Đăng ký">
+          <Button type="submit" plain class="min-h-0 w-12 px-0 hover:bg-white" aria-label="Đăng ký">
             <ArrowRight class="size-5" />
-          </button>
+          </Button>
         </form>
         <Transition name="swap">
           <p v-if="subscribed" class="flex items-center gap-1.5 text-sm text-lime"><CircleCheck class="size-4" /> Đã đăng ký. Cảm ơn bạn!</p>
@@ -113,9 +111,9 @@ const subscribe = () => {
       <div class="page-wrap flex flex-col gap-2 py-5 text-xs text-white/40 sm:flex-row sm:items-center sm:justify-between">
         <span>© {{ year }} {{ page.props.shopName }}. Bảo lưu mọi quyền.</span>
         <span class="flex gap-3">
-          <span>Chính sách bảo mật</span>
+          <Link :href="policyShow.url('privacy')" class="hover:text-white">Chính sách bảo mật</Link>
           <span aria-hidden="true">|</span>
-          <span>Điều khoản dịch vụ</span>
+          <Link :href="policyShow.url('terms')" class="hover:text-white">Điều khoản dịch vụ</Link>
         </span>
       </div>
     </div>

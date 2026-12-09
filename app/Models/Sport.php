@@ -46,6 +46,27 @@ class Sport extends Model
         return is_array($bundles) ? $bundles : [];
     }
 
+    /**
+     * Lý do chưa xoá được môn, null nếu xoá được. Mẫu và đơn khoá ngoại restrictOnDelete tới môn
+     * (bảng giá thì xoá theo môn), nên còn mẫu hoặc đơn thì không xoá được.
+     * Dùng templates_count / orders_count nếu query đã withCount, không thì đếm thêm.
+     */
+    public function deletionBlocker(): ?string
+    {
+        $usages = array_filter([
+            'mẫu' => $this->templates_count ?? $this->templates()->count(),
+            'đơn' => $this->orders_count ?? $this->orders()->count(),
+        ]);
+
+        if ($usages === []) {
+            return null;
+        }
+
+        $summary = collect($usages)->map(fn (int $count, string $label): string => "{$count} {$label}")->join(' và ');
+
+        return "Môn đã có {$summary} nên không xoá được.";
+    }
+
     /** Đọc một khóa trong config, vd $sport->setting('number.required'). */
     public function setting(string $key, mixed $default = null): mixed
     {

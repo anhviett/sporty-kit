@@ -18,6 +18,12 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    // Đọc danh sách đội từ ảnh/video (App\Services\GeminiRosterReader). Không có key thì tab ảnh/video báo chưa bật.
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-flash-latest'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

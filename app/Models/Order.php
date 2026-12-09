@@ -4,12 +4,17 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\PrintColor;
+use App\Enums\PrintMode;
+use App\Notifications\OrderStatusUpdated;
+use App\Services\StaffNotifier;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 class Order extends Model
@@ -18,15 +23,22 @@ class Order extends Model
     use HasFactory;
 
     protected $fillable = [
-        'sport_id', 'team_id', 'status', 'captain_name', 'phone', 'logo_path',
+        'sport_id', 'team_id', 'status', 'print_mode', 'print_color', 'captain_name', 'phone', 'email', 'logo_path', 'design_path',
         'qty', 'unit_price', 'total', 'deposit',
         'roster_locked_at', 'due_date', 'factory_note',
     ];
 
     protected $casts = [
         'status' => OrderStatus::class,
+        'print_mode' => PrintMode::class,
+        'print_color' => PrintColor::class,
         'roster_locked_at' => 'datetime',
         'due_date' => 'date',
+    ];
+
+    protected $attributes = [
+        'print_mode' => 'name_number',
+        'print_color' => 'white',
     ];
 
     protected static function booted(): void
@@ -50,6 +62,12 @@ class Order extends Model
     public function paidAmount(): int
     {
         return (int) $this->payments()->where('status', PaymentStatus::Confirmed)->sum('amount');
+    }
+
+    /** Đội trưởng còn mở lại được danh sách: đã chốt nhưng shop chưa xác nhận khoản tiền nào. */
+    public function canReopenRoster(): bool
+    {
+        return $this->status === OrderStatus::RosterLocked && $this->paidAmount() === 0;
     }
 
     /** Đơn đã qua bước cọc (đã cọc hoặc đang sản xuất trở đi). */
@@ -82,7 +100,35 @@ class Order extends Model
             ]);
         });
 
+        app(StaffNotifier::class)->orderUpdate($this, 'Đơn '.$this->code.' đã đủ cọc', 'Đã nhận '.number_format($paid, 0, ',', '.').'đ. Có thể bắt đầu sản xuất.');
+        $this->notifyCaptain('Shop đã nhận '.number_format($paid, 0, ',', '.').'đ.');
+
         return true;
+    }
+
+    /** Gửi email báo trạng thái hiện tại cho đội trưởng (bỏ qua khi đơn không có email). */
+    public function notifyCaptain(?string $note = null): void
+    {
+        if (blank($this->email)) {
+            return;
+        }
+
+        Notification::route('mail', $this->email)->notify(new OrderStatusUpdated($this, $note));
+    }
+
+    /**
+     * Dòng áo chính, nơi gắn danh sách người. Đơn nhân viên tạo trong trang quản trị (mẫu chốt ngoài web)
+     * chưa có thì tạo một dòng không gắn mẫu web.
+     */
+    public function ensureMainItem(): OrderItem
+    {
+        return $this->items()->where('kind', 'main')->first()
+            ?? $this->items()->create([
+                'kind' => 'main',
+                'label' => 'Áo thi đấu',
+                'bundle' => (string) (array_key_first($this->sport->bundles()) ?? 'custom'),
+                'qty' => (int) $this->qty,
+            ]);
     }
 
     public function getDisplayCodeAttribute(): string

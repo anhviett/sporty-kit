@@ -2,9 +2,15 @@
 
 namespace App\Filament\Resources\Sports\Tables;
 
+use App\Models\Sport;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Support\Authorization\DenyResponse;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 
 class SportsTable
 {
@@ -25,9 +31,23 @@ class SportsTable
                 TextColumn::make('orders_count')
                     ->label('Số đơn'),
             ])
-            // Môn đã có mẫu/đơn không xoá được (khoá ngoại restrict), nên không có nút xoá ở đây.
+            // Môn đã có mẫu / đơn không xoá được (Sport::deletionBlocker): nút xoá mờ đi, rê chuột thấy lý do.
+            // Kiểm tra ngay trên action vì super admin bỏ qua policy (Gate::before).
             ->recordActions([
                 EditAction::make(),
+                DeleteAction::make()
+                    ->disabled(fn (Sport $record): bool => filled($record->deletionBlocker()))
+                    ->tooltip(fn (Sport $record): ?string => $record->deletionBlocker()),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords(fn (Sport $record): Response => blank($record->deletionBlocker())
+                            ? Response::allow()
+                            : DenyResponse::make('sport_in_use', message: fn (int $failureCount, int $totalCount): string => $failureCount === $totalCount
+                                ? 'Các môn đã chọn đều đã có mẫu hoặc đơn nên không xoá được.'
+                                : "{$failureCount} môn đã có mẫu hoặc đơn nên không xoá được.")),
+                ]),
             ]);
     }
 }

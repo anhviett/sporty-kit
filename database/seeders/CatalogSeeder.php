@@ -18,30 +18,30 @@ class CatalogSeeder extends Seeder
     {
         $templates = [
             'football' => [
-                ['Mẫu 01 · Sọc dọc', '#97FB57', 'xanh'],
-                ['Mẫu 02 · Trơn viền', '#60A5FA', 'xanh'],
-                ['Mẫu 03 · Chéo vai', '#FFFFFF', null],
-                ['Mẫu 04 · Hai tông', '#F87171', 'do'],
-                ['Mẫu 05 · Cổ bo', '#FBBF24', 'vang'],
-                ['Mẫu 06 · Họa tiết', '#C084FC', null],
+                ['Mẫu 01 · Sọc dọc', ['green', 'white']],
+                ['Mẫu 02 · Trơn viền', ['blue']],
+                ['Mẫu 03 · Chéo vai', ['white']],
+                ['Mẫu 04 · Hai tông', ['red', 'black']],
+                ['Mẫu 05 · Cổ bo', ['yellow']],
+                ['Mẫu 06 · Họa tiết', ['purple', 'orange']],
             ],
             'badminton' => [
-                ['Mẫu 11 · Phối tay', '#60A5FA', 'xanh'],
-                ['Mẫu 12 · Gradient', '#F87171', 'do'],
+                ['Mẫu 11 · Phối tay', ['blue', 'white']],
+                ['Mẫu 12 · Gradient', ['red', 'orange']],
             ],
             'basketball' => [
-                ['Mẫu 21 · Ba lỗ viền', '#FBBF24', 'vang'],
-                ['Mẫu 22 · Trơn số lớn', '#F87171', 'do'],
+                ['Mẫu 21 · Ba lỗ viền', ['yellow']],
+                ['Mẫu 22 · Trơn số lớn', ['red']],
             ],
         ];
 
         foreach ($templates as $code => $items) {
             $sport = Sport::query()->where('code', $code)->firstOrFail();
 
-            foreach ($items as $order => [$name, $color, $group]) {
+            foreach ($items as $order => [$name, $colorGroups]) {
                 Template::updateOrCreate(
                     ['sport_id' => $sport->id, 'name' => $name],
-                    ['color' => $color, 'color_group' => $group, 'is_active' => true, 'sort_order' => $order],
+                    ['color_groups' => $colorGroups, 'is_active' => true, 'sort_order' => $order],
                 );
             }
 

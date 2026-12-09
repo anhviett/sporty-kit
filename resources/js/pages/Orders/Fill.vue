@@ -4,11 +4,11 @@ import { useForm, usePoll } from '@inertiajs/vue3'
 import AppShell from '@/components/AppShell.vue'
 import JerseyIcon from '@/components/JerseyIcon.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import Spinner from '@/components/Spinner.vue'
 import StickyBar from '@/components/StickyBar.vue'
 import FormField from '@/components/ui/FormField.vue'
 import SelectInput from '@/components/ui/SelectInput.vue'
 import TextInput from '@/components/ui/TextInput.vue'
+import Button from '@/components/ui/Button.vue'
 import { between, clearErrorsOnChange, pattern, required, validate } from '@/lib/form'
 import { Hash, Ruler, Shirt, Weight } from 'lucide-vue-next'
 import { edit as fillEdit, store as fillStore, update as fillUpdate } from '@/routes/fill'
@@ -117,16 +117,11 @@ const copyMyLink = async () => {
             <div class="sport-title text-2xl text-lime">{{ saved ? '✓ Đã lưu thông tin của bạn' : 'Sửa thông tin của bạn' }}</div>
             <p class="text-sm leading-normal text-[#d4d4d4]">Lưu lại link này để sửa tên, số hoặc size trước khi đội trưởng chốt danh sách.</p>
             <div class="truncate text-[13px] text-ash">{{ myLink }}</div>
-            <button
-              type="button"
-              class="sport-title press min-h-11 border-2 border-lime text-lg"
-              :class="copied ? 'bg-lime text-ink' : 'text-lime hover:bg-lime/10'"
-              @click="copyMyLink"
-            >
+            <Button :variant="copied ? 'lime' : 'outline-lime'" @click="copyMyLink">
               <Transition name="swap" mode="out-in">
                 <span :key="copied ? 'done' : 'idle'" class="inline-block">{{ copied ? '✓ Đã sao chép' : 'Sao chép link của tôi' }}</span>
               </Transition>
-            </button>
+            </Button>
           </div>
 
           <div v-else class="stagger mx-5 mt-4 bg-ink px-4 py-3.5 md:mx-0 md:mt-0 md:px-6 md:py-5">
@@ -173,18 +168,18 @@ const copyMyLink = async () => {
                 <span v-else class="text-[13px] text-ash">Nhập chiều cao, cân nặng để được gợi ý</span>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button
+                <Button
                   v-for="size in sport.sizes"
                   :key="size"
-                  type="button"
-                  class="sport-title press relative min-h-12 min-w-14 border-2 border-ink px-3 text-xl"
-                  :class="form.size === size ? 'bg-lime shadow-[3px_3px_0_0_var(--color-ink)]' : 'bg-white hover:bg-paper'"
+                  variant="choice"
+                  :active="form.size === size"
+                  class="relative min-h-12 min-w-14 px-3 text-xl"
                   :aria-pressed="form.size === size"
                   @click="pickSize(size)"
                 >
                   {{ size }}
                   <span v-if="size === suggested" class="absolute -top-2 -right-2 bg-ink px-1 text-[10px] leading-4 text-lime">gợi ý</span>
-                </button>
+                </Button>
               </div>
               <Transition name="field-msg">
                 <p v-if="form.errors.size" role="alert" class="text-[13px] font-semibold text-red-400">{{ form.errors.size }}</p>
@@ -219,14 +214,9 @@ const copyMyLink = async () => {
       <div class="h-5 md:h-10" />
 
       <StickyBar>
-        <button
-          type="submit"
-          :disabled="!canSubmit"
-          class="sport-title cut-r press flex min-h-[54px] w-full items-center justify-center gap-3 bg-lime text-2xl text-ink disabled:opacity-60"
-        >
-          <Spinner v-if="form.processing" />
+        <Button type="submit" size="lg" :loading="form.processing" :disabled="!canSubmit">
           {{ form.processing ? 'Đang lưu…' : member ? 'Lưu thay đổi' : 'Gửi thông tin →' }}
-        </button>
+        </Button>
         <p class="text-center text-[13px] text-ash">Đội trưởng xem được danh sách ngay khi bạn gửi.</p>
       </StickyBar>
     </form>

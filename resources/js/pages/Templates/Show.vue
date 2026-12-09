@@ -7,12 +7,18 @@ import PageHeader from '@/components/PageHeader.vue'
 import SiteFooter from '@/components/site/SiteFooter.vue'
 import SiteHeader from '@/components/site/SiteHeader.vue'
 import StickyBar from '@/components/StickyBar.vue'
+import Button from '@/components/ui/Button.vue'
 import { index as templatesIndex } from '@/routes/templates'
 import { create as orderCreate } from '@/routes/orders'
 
 // Dữ liệu thật: truyền từ TemplateController@show. price = null nghĩa là chưa có giá, hiện [giá].
 const props = defineProps({
-  template: { type: Object, default: () => ({ id: 1, name: 'Mẫu 01 · Sọc dọc', color: '#97FB57' }) },
+  // color: màu tô hình áo minh hoạ (tên màu CSS);
+  // frontImage, backImage: URL ảnh hoặc null; gallery: mảng URL ảnh thực tế.
+  template: {
+    type: Object,
+    default: () => ({ id: 1, name: 'Mẫu 01 · Sọc dọc', color: 'green', frontImage: null, backImage: null, gallery: [] }),
+  },
   bundles: {
     type: Array,
     default: () => [
@@ -79,6 +85,32 @@ const unit = computed(() => {
 const total = computed(() => (unit.value == null ? null : unit.value * qty.value))
 const deposit = computed(() => (total.value == null ? null : Math.round((total.value * props.depositRate) / 1000) * 1000))
 
+// Ảnh xem trước: mặt trước, mặt sau (có in thử tên, số), rồi ảnh thực tế.
+const slides = computed(() => [
+  { kind: 'front', label: 'Mặt trước', src: props.template.frontImage },
+  { kind: 'back', label: 'Mặt sau', src: props.template.backImage },
+  ...(props.template.gallery ?? []).map((src) => ({ kind: 'photo', label: 'Ảnh thực tế', src })),
+])
+const slide = ref(0)
+const current = computed(() => slides.value[slide.value])
+
+// In thử tên, số: khách gõ là thấy ngay trên mặt sau.
+const printName = ref('')
+const printNumber = ref('')
+const shownName = computed(() => printName.value.trim().toUpperCase() || '')
+const shownNumber = computed(() => printNumber.value || '')
+const onNumberInput = (e) => { printNumber.value = e.target.value.replace(/\D/g, '').slice(0, 2); e.target.value = printNumber.value }
+const showBack = () => { slide.value = 1 }
+
+// Màu chữ in thử: khách tự bấm xem chữ trắng hay đen rõ hơn (màu thật chọn ở bước nhập danh sách).
+const printColors = [
+  { value: 'white', label: 'Chữ trắng', ink: '#ffffff' },
+  { value: 'black', label: 'Chữ đen', ink: '#121212' },
+]
+const printColor = ref('white')
+const printInk = computed(() => printColors.find((c) => c.value === printColor.value).ink)
+const pickPrintColor = (value) => { printColor.value = value; showBack() }
+
 const dec = () => { qty.value = Math.max(props.minQty, qty.value - 1) }
 const inc = () => { qty.value += 1 }
 </script>
@@ -91,19 +123,113 @@ const inc = () => { qty.value += 1 }
     <div class="mx-auto w-full max-w-6xl lg:grid lg:grid-cols-2 lg:items-start lg:gap-10 lg:px-8 lg:pt-8">
       <!-- Xem trước: trên PC nằm cột trái và dính khi cuộn -->
       <section class="cut-bottom-lg bg-ink/70 px-5 backdrop-blur-sm pt-2 pb-7 lg:sticky lg:top-28 lg:px-8 lg:pt-8 lg:pb-14">
-        <div class="flex h-[210px] items-center justify-center gap-7 md:h-[300px] md:gap-12">
-          <div class="stagger flex flex-col items-center gap-1.5">
-            <JerseyIcon :size="130" :color="template.color" class="md:hidden" />
-            <JerseyIcon :size="190" :color="template.color" class="hidden md:block" />
-            <span class="text-xs text-ash">Mặt trước</span>
+        <!-- Ảnh lớn -->
+        <div class="relative flex h-[260px] items-center justify-center md:h-[360px]">
+          <Transition name="fade" mode="out-in">
+            <div :key="slide" class="flex h-full w-full items-center justify-center">
+              <!-- Ảnh thực tế: phủ kín khung -->
+              <img
+                v-if="current.kind === 'photo'"
+                :src="current.src"
+                :alt="`${template.name} · ${current.label}`"
+                class="h-full w-full cursor-pointer object-cover"
+              />
+              <!-- Mặt trước / mặt sau có ảnh thật: khung vuông để chữ in thử luôn đúng chỗ -->
+              <div v-else-if="current.src" class="relative aspect-square h-full [container-type:inline-size]">
+                <img :src="current.src" :alt="`${template.name} · ${current.label}`" class="h-full w-full object-contain" />
+                <template v-if="current.kind === 'back'">
+                  <span
+                    class="sport-title absolute inset-x-0 top-[22%] truncate px-[30%] text-center leading-none"
+                    :style="{ color: printInk, fontSize: '7cqw' }"
+                  >{{ shownName }}</span>
+                  <span
+                    class="sport-title absolute inset-x-0 top-[36%] text-center italic leading-none"
+                    :style="{ color: printInk, fontSize: '22cqw' }"
+                  >{{ shownNumber }}</span>
+                </template>
+              </div>
+              <!-- Chưa có ảnh: hình áo minh hoạ theo màu mẫu -->
+              <template v-else>
+                <JerseyIcon
+                  :size="200"
+                  :color="template.color" :ink="printInk"
+                  :name="current.kind === 'back' ? shownName : ''"
+                  :number="current.kind === 'back' ? shownNumber : ''"
+                  class="md:hidden"
+                />
+                <JerseyIcon
+                  :size="290"
+                  :color="template.color" :ink="printInk"
+                  :name="current.kind === 'back' ? shownName : ''"
+                  :number="current.kind === 'back' ? shownNumber : ''"
+                  class="hidden md:block"
+                />
+              </template>
+            </div>
+          </Transition>
+          <span class="absolute bottom-1 left-0 bg-ink/80 px-2 py-0.5 text-xs text-ash">{{ current.label }}</span>
+        </div>
+
+        <!-- Ảnh nhỏ để chọn -->
+        <div class="mt-3 flex gap-2 overflow-x-auto pb-1">
+          <button
+            v-for="(s, i) in slides"
+            :key="i"
+            type="button"
+            :aria-label="s.label"
+            :aria-pressed="slide === i"
+            class="press flex size-14 shrink-0 items-center justify-center overflow-hidden border-2 bg-ink transition-colors"
+            :class="slide === i ? 'border-lime' : 'border-white/15'"
+            @click="slide = i"
+          >
+            <img v-if="s.src" :src="s.src" alt="" class="h-full w-full object-cover" />
+            <JerseyIcon v-else :size="44" :color="template.color" :ink="printInk" :number="s.kind === 'back' ? '10' : ''" />
+          </button>
+        </div>
+
+        <!-- In thử tên, số -->
+        <div class="mt-4 flex flex-col gap-2">
+          <span class="text-sm font-semibold text-white">In thử tên và số của bạn</span>
+          <div class="flex gap-2">
+            <input
+              v-model="printName"
+              type="text"
+              maxlength="12"
+              placeholder="Tên in áo"
+              aria-label="Tên in áo"
+              class="min-h-11 min-w-0 flex-1 border border-white/15 bg-ink px-3 text-sm uppercase text-white placeholder:normal-case placeholder:text-ash focus:border-lime focus:outline-none"
+              @focus="showBack"
+            />
+            <input
+              :value="printNumber"
+              type="text"
+              inputmode="numeric"
+              maxlength="2"
+              placeholder="Số"
+              aria-label="Số áo"
+              class="min-h-11 w-16 border border-white/15 bg-ink px-3 text-center text-sm text-white placeholder:text-ash focus:border-lime focus:outline-none"
+              @input="onNumberInput"
+              @focus="showBack"
+            />
           </div>
-          <div class="stagger flex flex-col items-center gap-1.5" style="--i: 2">
-            <JerseyIcon :size="130" :color="template.color" number="10" class="md:hidden" />
-            <JerseyIcon :size="190" :color="template.color" number="10" class="hidden md:block" />
-            <span class="text-xs text-ash">Mặt sau: tên, số</span>
+          <div class="flex gap-2" role="radiogroup" aria-label="Màu chữ in thử">
+            <Button
+              v-for="c in printColors"
+              :key="c.value"
+              variant="chip"
+              size="sm"
+              role="radio"
+              :aria-checked="printColor === c.value"
+              :active="printColor === c.value"
+              class="gap-1.5"
+              @click="pickPrintColor(c.value)"
+            >
+              <span class="size-3 rounded-full border border-white/40" :style="{ background: c.ink }" />
+              {{ c.label }}
+            </Button>
           </div>
         </div>
-        <p class="text-center text-xs text-ash">Ảnh minh họa, màu in có thể lệch nhẹ so với màn hình.</p>
+        <p class="mt-3 text-center text-xs text-ash">Ảnh minh họa, màu in có thể lệch nhẹ so với màn hình.</p>
       </section>
 
       <!-- Tùy chọn -->
@@ -112,51 +238,54 @@ const inc = () => { qty.value += 1 }
         <section class="flex flex-col gap-2.5 px-5 pt-3 md:pt-6 lg:px-0 lg:pt-0">
           <h2 class="sport-title text-2xl text-white">Bộ đồ</h2>
           <div class="flex gap-2">
-            <button
+            <Button
               v-for="(b, i) in bundles"
               :key="b.value"
-              type="button"
-              class="press min-h-12 flex-1 border-2 border-ink text-sm"
-              :class="bundle === i ? 'bg-lime font-bold shadow-[3px_3px_0_0_var(--color-ink)]' : 'bg-white font-semibold hover:bg-paper'"
+              variant="choice"
+              plain
+              :active="bundle === i"
+              class="min-h-12 flex-1 px-0 text-sm"
+              :class="bundle === i ? '' : 'font-semibold'"
               @click="bundle = i"
-            >{{ b.label }}</button>
+            >{{ b.label }}</Button>
           </div>
         </section>
 
         <!-- Vải -->
         <section class="flex flex-col gap-2.5 px-5 pt-5 lg:px-0">
           <h2 class="sport-title text-2xl text-white">Loại vải</h2>
-          <button
+          <Button
             v-for="(f, i) in fabrics"
             :key="f.name"
-            type="button"
-            class="press flex min-h-14 items-center justify-between border-2 border-ink px-3.5 text-sm"
-            :class="fabric === i ? 'bg-lime font-bold shadow-[3px_3px_0_0_var(--color-ink)]' : 'bg-white hover:bg-paper'"
+            variant="choice"
+            plain
+            :active="fabric === i"
+            class="min-h-14 justify-between px-3.5 text-sm"
             @click="fabric = i"
           >
             <span :class="fabric === i ? '' : 'font-semibold'">{{ f.name }}</span>
             <span :class="fabric === i ? '' : 'text-muted'">{{ f.extra == null ? '+[giá]' : '+' + new Intl.NumberFormat('vi-VN').format(f.extra) + 'đ' }}</span>
-          </button>
+          </Button>
         </section>
 
         <!-- Số lượng -->
         <section class="flex flex-col gap-2.5 px-5 pt-5 lg:px-0">
           <h2 class="sport-title text-2xl text-white">Số lượng bộ</h2>
           <div class="flex items-center gap-3">
-            <button type="button" aria-label="Giảm" class="press size-12 border-2 border-ink bg-white text-2xl font-bold hover:bg-paper disabled:opacity-40" :disabled="qty <= minQty" @click="dec">−</button>
+            <Button variant="choice" size="icon" aria-label="Giảm" class="size-12 text-2xl font-bold disabled:opacity-40" :disabled="qty <= minQty" @click="dec">−</Button>
             <div class="sport-title relative h-[48px] w-[72px] overflow-hidden text-center text-[40px] leading-[48px] text-white">
               <Transition name="swap">
                 <span :key="qty" class="absolute inset-0">{{ qty }}</span>
               </Transition>
             </div>
-            <button type="button" aria-label="Tăng" class="press size-12 border-2 border-ink bg-lime text-2xl font-bold hover:shadow-[3px_3px_0_0_var(--color-ink)]" @click="inc">+</button>
+            <Button variant="choice" size="icon" active aria-label="Tăng" class="size-12 text-2xl" @click="inc">+</Button>
             <span class="text-[13px] text-ash">Tối thiểu {{ minQty }} bộ</span>
           </div>
         </section>
 
         <div class="md:grid md:grid-cols-2 md:gap-4 md:px-5 md:pt-5 lg:grid-cols-1 lg:px-0">
           <!-- Bảng giá -->
-          <section class="mx-5 mt-5 border-2 border-ink bg-white md:m-0">
+          <section class="mx-5 mt-5 border-2 border-ink bg-surface md:m-0">
             <div class="sport-title border-b-2 border-ink px-3.5 py-3 text-[22px]">Giá mỗi bộ theo số lượng</div>
             <div
               v-for="(t, i) in tiers"

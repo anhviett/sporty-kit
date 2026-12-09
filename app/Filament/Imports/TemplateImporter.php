@@ -2,7 +2,7 @@
 
 namespace App\Filament\Imports;
 
-use App\Filament\Resources\Templates\Schemas\TemplateForm;
+use App\Enums\ColorGroup;
 use App\Models\Sport;
 use App\Models\Template;
 use App\Services\SpreadsheetReader;
@@ -33,8 +33,7 @@ class TemplateImporter extends SpreadsheetImporter
         return [
             'sport' => ['label' => 'Môn', 'aliases' => ['sport', 'mã môn'], 'required' => true, 'example' => 'Bóng đá'],
             'name' => ['label' => 'Tên mẫu', 'aliases' => ['tên', 'name'], 'required' => true, 'example' => 'Mẫu 31 · Sọc ngang'],
-            'color' => ['label' => 'Màu chính', 'aliases' => ['màu', 'color'], 'example' => '#97FB57'],
-            'color_group' => ['label' => 'Nhóm màu', 'aliases' => ['color group'], 'example' => 'Xanh'],
+            'color_groups' => ['label' => 'Nhóm màu', 'aliases' => ['màu', 'color', 'color groups'], 'example' => 'Đỏ, Đen'],
             'sort_order' => ['label' => 'Thứ tự', 'aliases' => ['sort order'], 'example' => '10'],
             'is_active' => ['label' => 'Đang bán', 'aliases' => ['active', 'is active'], 'example' => 'Có'],
         ];
@@ -45,18 +44,8 @@ class TemplateImporter extends SpreadsheetImporter
         $sport = $this->findSport((string) $data['sport']);
         $template = Template::query()->firstOrNew(['sport_id' => $sport->id, 'name' => trim((string) $data['name'])]);
 
-        if ($data['color'] !== null) {
-            $color = '#'.ltrim($data['color'], '#');
-
-            if (! preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
-                throw new InvalidArgumentException('"Màu chính" phải là mã màu dạng #97FB57, đang là "'.$data['color'].'".');
-            }
-
-            $template->color = strtoupper($color);
-        }
-
-        if ($data['color_group'] !== null) {
-            $template->color_group = $this->findColorGroup($data['color_group']);
+        if ($data['color_groups'] !== null) {
+            $template->color_groups = $this->findColorGroups($data['color_groups']);
         }
 
         if ($data['sort_order'] !== null) {
@@ -81,16 +70,28 @@ class TemplateImporter extends SpreadsheetImporter
             ?? throw new InvalidArgumentException('không có môn "'.$value.'". Dùng một trong: '.$this->sports->pluck('name')->join(', ').'.');
     }
 
-    private function findColorGroup(string $value): string
+    /**
+     * Nhận nhiều nhóm màu cách nhau bởi dấu phẩy, chấm phẩy hoặc "/", theo tên ("Đỏ") hoặc mã ("red").
+     *
+     * @return list<string>
+     */
+    private function findColorGroups(string $value): array
     {
-        $needle = SpreadsheetReader::normalize($value);
+        $groups = [];
 
-        foreach (TemplateForm::COLOR_GROUPS as $code => $label) {
-            if ($needle === $code || $needle === SpreadsheetReader::normalize($label)) {
-                return $code;
+        foreach (preg_split('/[,;\/]+/', $value) ?: [] as $part) {
+            $needle = SpreadsheetReader::normalize($part);
+
+            if ($needle === '') {
+                continue;
             }
+
+            $group = collect(ColorGroup::cases())->first(fn (ColorGroup $group): bool => in_array($needle, [$group->value, SpreadsheetReader::normalize($group->label())], true))
+                ?? throw new InvalidArgumentException('"Nhóm màu" chỉ nhận: '.collect(ColorGroup::cases())->map->label()->join(', ').'.');
+
+            $groups[] = $group->value;
         }
 
-        throw new InvalidArgumentException('"Nhóm màu" chỉ nhận: '.implode(', ', TemplateForm::COLOR_GROUPS).'.');
+        return array_values(array_unique($groups));
     }
 }

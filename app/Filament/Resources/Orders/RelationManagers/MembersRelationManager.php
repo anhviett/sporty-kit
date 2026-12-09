@@ -141,7 +141,8 @@ class MembersRelationManager extends RelationManager
                     ->weight(FontWeight::Bold)
                     ->placeholder('—'),
                 TextColumn::make('print_name')
-                    ->label('Tên in')
+                    // Đơn chỉ in số: tên chỉ để biết áo của ai, xưởng không in.
+                    ->label($this->order()->print_mode->requiresName() ? 'Tên in' : 'Tên (không in)')
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('size')

@@ -1,7 +1,7 @@
 <script setup>
 import { AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogOverlay, AlertDialogPortal, AlertDialogRoot, AlertDialogTitle } from 'reka-ui'
 import { CircleAlert, TriangleAlert } from 'lucide-vue-next'
-import Spinner from '@/components/Spinner.vue'
+import Button from '@/components/ui/Button.vue'
 
 // Hộp xác nhận thay window.confirm (Reka UI AlertDialog): không đóng khi bấm ra ngoài, focus sẵn vào nút Huỷ.
 // danger: nút xác nhận màu đỏ cho thao tác xoá.
@@ -39,15 +39,11 @@ const emit = defineEmits(['confirm'])
         </div>
 
         <div class="mt-5 flex justify-end gap-2">
-          <AlertDialogCancel class="sport-title press min-h-11 border-2 border-ink px-4 text-lg transition-colors hover:bg-paper">{{ cancelLabel }}</AlertDialogCancel>
-          <AlertDialogAction
-            :disabled="loading"
-            class="sport-title press flex min-h-11 items-center gap-2 px-5 text-lg transition-colors disabled:opacity-60"
-            :class="danger ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-ink text-lime hover:bg-[#2a2a2a]'"
-            @click="emit('confirm')"
-          >
-            <Spinner v-if="loading" />
-            {{ confirmLabel }}
+          <AlertDialogCancel as-child>
+            <Button variant="outline">{{ cancelLabel }}</Button>
+          </AlertDialogCancel>
+          <AlertDialogAction as-child>
+            <Button :variant="danger ? 'red' : 'ink'" :loading="loading" class="px-5" @click="emit('confirm')">{{ confirmLabel }}</Button>
           </AlertDialogAction>
         </div>
       </AlertDialogContent>

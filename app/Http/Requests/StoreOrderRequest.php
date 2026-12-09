@@ -33,6 +33,7 @@ class StoreOrderRequest extends FormRequest
             'team' => ['required', 'string', 'max:100'],
             'captain' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'regex:/^(0|\+84)[0-9 .]{8,12}$/'],
+            'email' => ['nullable', 'email', 'max:255'],
             'due_date' => ['nullable', 'date', 'after_or_equal:today'],
             'logo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,svg,pdf,ai', 'max:10240'],
         ];
@@ -57,6 +58,16 @@ class StoreOrderRequest extends FormRequest
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'email.email' => 'Email chưa đúng, ví dụ ten@gmail.com.',
+        ];
+    }
+
+    /**
      * Get custom attributes for validator errors.
      *
      * @return array<string, string>
@@ -71,6 +82,7 @@ class StoreOrderRequest extends FormRequest
             'team' => 'tên đội',
             'captain' => 'tên đội trưởng',
             'phone' => 'số điện thoại',
+            'email' => 'email',
             'due_date' => 'ngày cần áo',
             'logo' => 'logo',
         ];

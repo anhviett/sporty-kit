@@ -7,6 +7,8 @@ import PageHeader from '@/components/PageHeader.vue'
 import SiteFooter from '@/components/site/SiteFooter.vue'
 import SiteHeader from '@/components/site/SiteHeader.vue'
 import StickyBar from '@/components/StickyBar.vue'
+import Button from '@/components/ui/Button.vue'
+import { swatch } from '@/lib/colors'
 import { home } from '@/routes'
 import { show as templateShow } from '@/routes/templates'
 
@@ -15,8 +17,8 @@ const props = defineProps({
   templates: {
     type: Array,
     default: () => [
-      { id: 1, name: 'Mẫu 01 · Sọc dọc', color: '#97FB57', colorGroup: 'xanh', sport: 'football', price: null },
-      { id: 2, name: 'Mẫu 02 · Trơn viền', color: '#60A5FA', colorGroup: 'xanh', sport: 'football', price: null },
+      { id: 1, name: 'Mẫu 01 · Sọc dọc', color: 'green', image: null, colorGroups: ['green', 'white'], sport: 'football', price: null },
+      { id: 2, name: 'Mẫu 02 · Trơn viền', color: 'blue', image: null, colorGroups: ['blue'], sport: 'football', price: null },
     ],
   },
   sports: {
@@ -27,21 +29,25 @@ const props = defineProps({
       { code: 'basketball', name: 'Bóng rổ' },
     ],
   },
+  // Nhóm màu từ App\Enums\ColorGroup: value là tên màu CSS, dùng thẳng để tô chấm màu.
+  colorGroups: {
+    type: Array,
+    default: () => [
+      { value: 'red', label: 'Đỏ' },
+      { value: 'yellow', label: 'Vàng' },
+      { value: 'blue', label: 'Xanh dương' },
+    ],
+  },
   initialSport: { type: String, default: 'football' },
   zaloUrl: { type: String, default: '#' },
 })
 
-// Lọc theo môn và nhóm màu ngay trên trình duyệt (?mon=... chọn sẵn môn).
-const colors = [
-  { key: null, label: 'Tất cả' },
-  { key: 'do', label: 'Đỏ' },
-  { key: 'xanh', label: 'Xanh' },
-  { key: 'vang', label: 'Vàng' },
-]
+// Lọc theo môn và nhóm màu ngay trên trình duyệt (?mon=... chọn sẵn môn). Một mẫu thuộc được nhiều nhóm màu.
+const colors = computed(() => [{ value: null, label: 'Tất cả' }, ...props.colorGroups])
 const sport = ref(props.initialSport)
 const color = ref(null)
 const shown = computed(() =>
-  props.templates.filter((t) => t.sport === sport.value && (color.value === null || t.colorGroup === color.value)),
+  props.templates.filter((t) => t.sport === sport.value && (color.value === null || (t.colorGroups ?? []).includes(color.value))),
 )
 
 const price = (v) => (v == null ? '[giá]' : new Intl.NumberFormat('vi-VN').format(v) + 'đ')
@@ -56,25 +62,14 @@ const price = (v) => (v == null ? '[giá]' : new Intl.NumberFormat('vi-VN').form
     <div class="bg-transparent">
       <div class="mx-auto flex w-full max-w-6xl flex-col gap-3 px-5 pt-1 pb-[18px] md:px-8 md:pb-6 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
         <div class="flex gap-2 md:w-[480px]">
-          <button
-            v-for="s in sports"
-            :key="s.code"
-            type="button"
-            class="sport-title press flex min-h-[46px] flex-1 items-center justify-center text-xl"
-            :class="sport === s.code ? 'cut-tab bg-lime text-ink' : 'border-2 border-ash text-white hover:border-white'"
-            @click="sport = s.code"
-          >{{ s.name }}</button>
+          <Button v-for="s in sports" :key="s.code" variant="tab" size="tab" dark :active="sport === s.code" class="flex-1" @click="sport = s.code">{{ s.name }}</Button>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="text-[13px] text-ash">Màu:</span>
-          <button
-            v-for="c in colors"
-            :key="c.label"
-            type="button"
-            class="press flex min-h-9 items-center px-3.5 text-[13px] whitespace-nowrap"
-            :class="color === c.key ? 'bg-lime font-bold text-ink' : 'border-[1.5px] border-ash text-white hover:border-white'"
-            @click="color = c.key"
-          >{{ c.label }}</button>
+        <div class="flex items-center gap-2 overflow-x-auto pb-1">
+          <span class="shrink-0 text-[13px] text-ash">Màu:</span>
+          <Button v-for="c in colors" :key="c.label" variant="chip" size="sm" :active="color === c.value" class="shrink-0 gap-1.5" @click="color = c.value">
+            <span v-if="c.value" class="size-2.5 rounded-full border border-white/30" :style="{ background: swatch(c.value) }" aria-hidden="true" />
+            {{ c.label }}
+          </Button>
         </div>
       </div>
     </div>
@@ -89,7 +84,8 @@ const price = (v) => (v == null ? '[giá]' : new Intl.NumberFormat('vi-VN').form
           :style="{ '--i': i }"
         >
           <div class="flex h-[140px] items-center justify-center overflow-hidden bg-ink md:h-[190px]">
-            <JerseyIcon :size="104" :color="t.color" class="transition-transform duration-500 ease-out group-hover:scale-110 group-hover:-rotate-3" />
+            <img v-if="t.image" :src="t.image" :alt="t.name" loading="lazy" class="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <JerseyIcon v-else :size="104" :color="t.color" class="transition-transform duration-500 ease-out group-hover:scale-110 group-hover:-rotate-3" />
           </div>
           <div class="flex flex-1 flex-col gap-1.5 px-2.5 pt-2.5 pb-3 md:px-3.5 md:pb-3.5">
             <div class="sport-title text-xl md:text-2xl">{{ t.name }}</div>

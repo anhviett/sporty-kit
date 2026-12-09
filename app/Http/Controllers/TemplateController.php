@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ColorGroup;
 use App\Models\Fabric;
 use App\Models\PriceTier;
 use App\Models\Sport;
 use App\Models\Template;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -31,8 +33,9 @@ class TemplateController extends Controller
             ->map(fn (Template $template): array => [
                 'id' => $template->id,
                 'name' => $template->name,
-                'color' => $template->color,
-                'colorGroup' => $template->color_group,
+                'color' => $template->displayColor(),
+                'image' => $this->publicUrl($template->image_path),
+                'colorGroups' => $template->color_groups ?? [],
                 'sport' => $template->sport->code,
                 'price' => $lowestPriceBySport->get($template->sport_id),
             ]);
@@ -40,6 +43,7 @@ class TemplateController extends Controller
         return Inertia::render('Templates/Index', [
             'templates' => $templates,
             'sports' => $sports->map(fn (Sport $sport): array => ['code' => $sport->code, 'name' => $sport->name]),
+            'colorGroups' => ColorGroup::options(),
             'initialSport' => $request->string('mon')->toString() ?: $sports->first()?->code,
         ]);
     }
@@ -64,7 +68,12 @@ class TemplateController extends Controller
             'template' => [
                 'id' => $template->id,
                 'name' => $template->name,
-                'color' => $template->color,
+                'color' => $template->displayColor(),
+                'frontImage' => $this->publicUrl($template->image_path),
+                'backImage' => $this->publicUrl($template->back_image_path),
+                'gallery' => collect($template->gallery_paths ?? [])
+                    ->map(fn (string $path): string => $this->publicUrl($path))
+                    ->values(),
             ],
             'bundles' => collect($sport->bundles())
                 ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
@@ -103,5 +112,13 @@ class TemplateController extends Controller
                 'price' => $tier->unit_price,
             ];
         })->all();
+    }
+
+    /**
+     * Đường dẫn công khai của ảnh đã upload, null nếu chưa có ảnh.
+     */
+    private function publicUrl(?string $path): ?string
+    {
+        return $path ? Storage::disk('public')->url($path) : null;
     }
 }

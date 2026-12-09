@@ -3,12 +3,13 @@ import { Link, usePage } from '@inertiajs/vue3'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ChevronDown, Menu, Search, X } from 'lucide-vue-next'
 import SiteLogo from '@/components/site/SiteLogo.vue'
-import { home } from '@/routes'
+import Button from '@/components/ui/Button.vue'
+import { design, home } from '@/routes'
 import { index as templatesIndex } from '@/routes/templates'
+import { lookup } from '@/routes/orders'
 
 /**
  * Thanh điều hướng chung kiểu cửa hàng tối: dải thông báo + thanh menu dính đầu trang, đổ bóng khi cuộn.
- * Mục có soon: true chưa có trang (hiện nhãn "Sắp có", không bấm được).
  */
 defineProps({
   ctaHref: { type: String, default: '' },
@@ -29,10 +30,7 @@ const nav = [
     ],
   },
   { key: 'how', label: 'Cách đặt', href: `${home.url()}#cach-dat` },
-  // TODO: trang danh sách sân (/san-bong) khi có backend đặt sân.
-  { key: 'pitches', label: 'Sân bóng', soon: true },
-  // TODO: trang trận đấu / ghép kèo (/tran-dau).
-  { key: 'matches', label: 'Trận đấu', soon: true },
+  { key: 'lookup', label: 'Tìm lại đơn', href: lookup.url() },
   { key: 'about', label: 'Giới thiệu', href: '#gioi-thieu' },
 ]
 
@@ -66,16 +64,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
         <!-- Menu PC -->
         <nav class="ml-auto hidden items-center gap-1 lg:flex" aria-label="Điều hướng chính">
           <div v-for="item in nav" :key="item.key" class="group relative">
-            <span
-              v-if="item.soon"
-              class="flex cursor-default items-center gap-1.5 px-3 py-2 text-xs font-semibold tracking-wider text-white/35 uppercase"
-              aria-disabled="true"
-            >
-              {{ item.label }}
-              <span class="rounded-sm border border-white/20 px-1 py-px text-[9px] tracking-normal">Sắp có</span>
-            </span>
             <Link
-              v-else
               :href="item.href"
               class="relative flex items-center gap-1 px-3 py-2 text-xs font-semibold tracking-wider uppercase"
               :class="isActive(item) ? 'text-lime' : 'text-white/80 hover:text-white'"
@@ -117,15 +106,9 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
           <a :href="ctaHref || templatesIndex.url()" class="cut-both press ml-2 hidden h-10 items-center bg-lime px-5 text-xs font-bold tracking-wider text-ink uppercase hover:bg-white sm:flex">
             Đặt áo ngay
           </a>
-          <button
-            type="button"
-            class="press flex size-10 items-center justify-center text-white hover:text-lime lg:hidden"
-            :aria-expanded="menuOpen"
-            aria-label="Mở menu"
-            @click="menuOpen = !menuOpen"
-          >
+          <Button variant="ghost" size="icon" class="lg:hidden" :aria-expanded="menuOpen" aria-label="Mở menu" @click="menuOpen = !menuOpen">
             <component :is="menuOpen ? X : Menu" class="size-6" />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -134,11 +117,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
         <nav v-if="menuOpen" class="border-t border-rim lg:hidden" aria-label="Điều hướng chính">
           <div class="page-wrap flex flex-col py-3">
             <template v-for="item in nav" :key="item.key">
-              <span v-if="item.soon" class="flex items-center justify-between py-3 text-sm font-semibold tracking-wider text-white/35 uppercase">
-                {{ item.label }}
-                <span class="border border-white/20 px-1.5 py-0.5 text-[10px] tracking-normal">Sắp có</span>
-              </span>
-              <Link v-else :href="item.href" class="py-3 text-sm font-semibold tracking-wider uppercase" :class="isActive(item) ? 'text-lime' : 'text-white'" @click="menuOpen = false">
+              <Link :href="item.href" class="py-3 text-sm font-semibold tracking-wider uppercase" :class="isActive(item) ? 'text-lime' : 'text-white'" @click="menuOpen = false">
                 {{ item.label }}
               </Link>
               <div v-if="item.children" class="mb-2 flex flex-wrap gap-2">
